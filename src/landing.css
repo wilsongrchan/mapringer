@@ -33,11 +33,19 @@ body {
   color: #fff;
 }
 
-/* the glow, on its own layer so it can fade as the globe zooms in */
-.landing::before {
-  content: "";
+/* ---- the glow: two layers that breathe, out of step (so it never feels mechanical) ---- */
+.depth {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+  transform-origin: 50% 44%; /* (the globe's centre: everything zooms in towards it) */
+}
+
+/* the artwork's glow (colours sampled from its background layer) */
+.glow {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 44%;
   background: radial-gradient(
     circle calc(var(--u) * 0.75) at 50% 44%,
     #d4aed5 0%,
@@ -52,9 +60,53 @@ body {
     #2b429c 60%,
     #2a379c 68%,
     #272c9c 82%,
-    var(--indigo) 100%
+    rgb(38 42 155 / 0) 100%
   );
-  transition: opacity 1.2s ease;
+  animation: breathe 7.3s ease-in-out infinite;
+}
+
+/* a faint wide halo behind it, a touch warmer, drifting on a slower breath */
+.halo {
+  position: absolute;
+  inset: -20%;
+  transform-origin: 50% 44%;
+  background: radial-gradient(
+    ellipse calc(var(--u) * 1.15) calc(var(--u) * 1.25) at 50% 44%,
+    rgb(150 120 210 / 0.28),
+    rgb(70 80 190 / 0.12) 55%,
+    rgb(38 42 155 / 0) 100%
+  );
+  animation: halo-drift 11.7s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  38% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1.015);
+    opacity: 0.97;
+  }
+}
+
+@keyframes halo-drift {
+  0%, 100% {
+    transform: scale(1) translate(0, 0);
+    opacity: 0.85;
+  }
+  33% {
+    transform: scale(1.06) translate(1.2%, -0.8%);
+    opacity: 1;
+  }
+  66% {
+    transform: scale(1.03) translate(-1%, 0.6%);
+    opacity: 0.9;
+  }
 }
 
 /* the globe: the full screen, so zooming in is a real map zoom (landing.ts) */
@@ -86,14 +138,28 @@ body {
 }
 
 .grain {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
   opacity: 0.16;
   mix-blend-mode: overlay;
-  pointer-events: none;
   z-index: 3;
+}
+
+/* the grain shimmers: the noise jumps about a few times a second, like film */
+.grain rect {
+  animation: grain-shimmer 0.9s steps(1) infinite;
+}
+
+@keyframes grain-shimmer {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(-3%, 2%); }
+  25% { transform: translate(2%, -3%); }
+  37% { transform: translate(-2%, -1%); }
+  50% { transform: translate(3%, 3%); }
+  62% { transform: translate(-1%, 3%); }
+  75% { transform: translate(1%, -2%); }
+  87% { transform: translate(-3%, -2%); }
 }
 
 /* the wordmark, and under it Play now or Welcome back */
@@ -229,14 +295,28 @@ body {
 }
 
 .grain {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
   opacity: 0.16;
   mix-blend-mode: overlay;
-  pointer-events: none;
   z-index: 3;
+}
+
+/* the grain shimmers: the noise jumps about a few times a second, like film */
+.grain rect {
+  animation: grain-shimmer 0.9s steps(1) infinite;
+}
+
+@keyframes grain-shimmer {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(-3%, 2%); }
+  25% { transform: translate(2%, -3%); }
+  37% { transform: translate(-2%, -1%); }
+  50% { transform: translate(3%, 3%); }
+  62% { transform: translate(-1%, 3%); }
+  75% { transform: translate(1%, -2%); }
+  87% { transform: translate(-3%, -2%); }
 }
 
 /* the wordmark, and under it Play now or Welcome back */
@@ -336,13 +416,33 @@ body {
   animation: rise 0.9s var(--ease) both;
 }
 
-/* zooming in: the mark and the glow make way for the globe */
-.landing.zooming .mark {
-  opacity: 0;
-  transform: translateX(-50%) translateY(8px);
+/* ---- zooming in, with depth: each layer moves at its own speed, as if the camera flies
+   towards the globe. The near glow rushes out past the edges, the far halo follows
+   slower, the grain (furthest) barely moves, and the mark falls back and fades. ---- */
+.depth {
+  transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1), opacity 1.4s ease;
 }
 
-.landing.zooming::before,
+.landing.zooming .glow-layer {
+  transform: scale(3.2);
+  opacity: 0;
+}
+
+.landing.zooming .halo-layer {
+  transform: scale(1.8);
+  opacity: 0;
+  transition-duration: 1.8s;
+}
+
+.landing.zooming .grain {
+  transform: scale(1.12);
+}
+
+.landing.zooming .mark {
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px) scale(0.94);
+}
+
 .landing.zooming .globe-shade {
   opacity: 0;
 }
@@ -361,6 +461,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .glow,
+  .halo,
+  .grain rect,
   .globe,
   .wordmark,
   .play-pill,

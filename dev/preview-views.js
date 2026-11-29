@@ -147,6 +147,10 @@ function seedHistory() {
 }
 
 const VIEWS = [
+  // the landing screen mockup (landing.html): a new player gets Play now; a returning one,
+  // Welcome back and straight in. Both zoom into the globe and hand over to the game.
+  { name: "Landing · new player", path: "/landing.html?new" },
+  { name: "Landing · returning", path: "/landing.html?returning" },
   // the tutorial ring, as a first-time visitor gets it (?firstvisit: whatever this browser has saved)
   { name: "First visit (tutorial)", path: "/?firstvisit" },
   ring("Ring 1 · placing", 0, []),

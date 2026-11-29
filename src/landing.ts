@@ -68,7 +68,20 @@ const map = new maplibregl.Map({
   reduceMotion: false,
 });
 placeSmall();
-applyMapStyle(map, "hard", LANG, () => ({ sources: {}, layers: [] }));
+applyMapStyle(map, "hard", LANG, () => ({ sources: {}, layers: [] })).then(tintBlue);
+
+/**
+ * A blue globe, like the artwork's ball, instead of the Hard map's grey and white:
+ * the sea in the ball's blue, the land a pale blue-white. (This page only; the
+ * game keeps its own map colours.)
+ */
+function tintBlue() {
+  for (const l of map.getStyle().layers) {
+    if (l.type === "background") map.setPaintProperty(l.id, "background-color", "#dce6f7");
+    else if (l.type === "fill") map.setPaintProperty(l.id, "fill-color", "#4f86c6");
+    else if (l.type === "line") map.setPaintProperty(l.id, "line-color", "#4f86c6");
+  }
+}
 if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map;
 
 // turn slowly, like the Earth (a turn a minute), until it zooms in
