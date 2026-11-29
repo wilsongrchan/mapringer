@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f1218" />
+    <meta name="theme-color" content="#262a9b" />
     <!-- the home-screen app: the map runs up under the notch / Dynamic Island (white clock on top);
          the header keeps clear of it with --safe-top. (A Safari tab draws that strip itself.) -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,6 +33,29 @@
   <style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
   </head>
   <body>
+    <!-- the landing screen (?landing): on from the very first paint, so the game never shows first
+         (main.ts takes it off again if this load doesn't get one) -->
+    <script>
+      if (new URLSearchParams(location.search).has("landing")) document.body.classList.add("landing");
+    </script>
+    <!-- the space around the globe: indigo, with a pink glow hugging the globe that fades to
+         darker blue further out (main.ts placeSpaceGlow keeps it on the globe) -->
+    <div class="space" aria-hidden="true">
+      <!-- the landing screen's glow (landing-screen.ts), behind its shrunk globe: two layers that
+           breathe out of step; each wrapper does the zoom-in, so breathing and zooming don't fight -->
+      <div class="landing-bg landing-halo-layer"><div class="landing-halo"></div></div>
+      <div class="landing-bg landing-glow-layer"><div class="landing-glow"></div></div>
+      <!-- (the overscroll squeeze scales this layer with the globe, main.ts: the glow bounces with it) -->
+      <div class="space-squeeze" id="space-squeeze"><div class="space-glow" id="space-glow"></div></div>
+      <!-- the landing screen's film grain, at a fixed size (it isn't scaled with the glow) -->
+      <svg class="space-grain">
+        <filter id="space-noise">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch" />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <rect width="100%" height="100%" filter="url(#space-noise)" />
+      </svg>
+    </div>
     <div id="map"></div>
     <canvas class="reveal-snap" id="reveal-snap" hidden aria-hidden="true"></canvas>
     <!-- the ring while placing; on lock-in a line traces round it, a glow circles while counting, then it "dings" -->
@@ -41,6 +64,24 @@
       <path class="ring-trace" id="ring-trace" pathLength="1" />
       <path class="ring-spin" id="ring-spin" pathLength="1" />
     </svg>
+
+    <!-- the landing screen (landing-screen.ts): the shrunk globe is the game's own map; this is
+         the grain over everything and the MapRinger lockup with Play now / Welcome back under it -->
+    <div class="landing" id="landing" hidden>
+      <svg class="landing-grain" aria-hidden="true">
+        <filter id="landing-noise">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch" />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <rect width="100%" height="100%" filter="url(#landing-noise)" />
+      </svg>
+      <div class="landing-mark">
+        <!-- the ring and the wordmark exactly as in the artwork (outlined: its alternate n and g, its spacing) -->
+        <h1 class="landing-lockup"><img src="brand/mapringer-lockup.svg" alt="MapRinger" /></h1>
+        <button class="landing-play" id="landing-play" hidden></button>
+        <p class="landing-welcome" id="landing-welcome" hidden></p>
+      </div>
+    </div>
 
     <header class="topbar">
       <div class="brand">

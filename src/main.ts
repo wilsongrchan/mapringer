@@ -39,6 +39,7 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
+import { runLanding } from "./landing-screen";
 import { loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -133,6 +134,14 @@ const carried: CarryOver | null = (() => {
   }
 })();
 const carriedTest = UNLIMITED ? carried?.test : undefined;
+/**
+ * The landing screen (landing-screen.ts) before the game: for now only with
+ * ?landing (the dev preview's Landing views), and never on a language switch's
+ * reload, practice, or a friend's invite link.
+ */
+const LANDING = params.has("landing") && !carried && !PRACTICE && !params.has("friend");
+// (index.html turns the landing on before the first paint whenever ?landing is there: off again if not this time)
+if (!LANDING) document.body.classList.remove("landing");
 
 // the test site starts on a random day each visit (?day=N picks one, e.g. today's)
 const randomDay = () => 1000 + Math.floor(Math.random() * 1e9);
@@ -198,6 +207,11 @@ const map = new maplibregl.Map({
   // Reduce Motion on: it's how the game is played, and iPhones often have it on
   reduceMotion: false,
 });
+/** Settles once the landing screen has zoomed into the game (at once without one): the game's start waits for it. */
+const landingDone: Promise<void> = LANDING ? runLanding(map, !firstVisit) : Promise.resolve();
+// (after the landing, the camera flies to the ring instead of jumping there)
+let smoothFit = LANDING;
+
 // a longer, softer glide after a flick, so spinning the globe feels smooth
 map.dragPan.enable({ linearity: 0.22, deceleration: 1300, maxSpeed: 2400, easing: (t) => 1 - (1 - t) ** 3 });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
@@ -237,7 +251,8 @@ function zoomToRing(duration = 1400) {
 // little smaller, harder the further you push, then springs back with a small
 // overshoot when you let go. Wheel / trackpad pinch and two-finger pinch.
 {
-  const stretched = () => [map.getCanvas(), $("ring-overlay")];
+  // (the glow in the space around the globe squeezes and springs back with it)
+  const stretched = () => [map.getCanvas(), $("ring-overlay"), $("space-squeeze")];
   const MAX_SQUEEZE = 0.14; // at most 14% smaller
   const SPRING = "transform 560ms cubic-bezier(0.34, 1.56, 0.64, 1)"; // (overshoots, then settles)
   let squeeze = 0; // 0 … 1 (asymptotic)
@@ -1166,15 +1181,43 @@ map.on("style.load", () => {
 });
 
 map.once("load", () => {
-  if (locked) showResult(locked, false);
+  landingDone.then(() => {
+    if (locked) showResult(locked, false);
+  });
 });
 
 map.on("move", () => {
   drawOverlay();
+  placeSpaceGlow();
 });
 map.on("resize", () => {
   drawOverlay();
+  placeSpaceGlow();
 });
+
+/**
+ * Keep the pink glow in the space around the globe (index.html .space-glow) on
+ * the globe: centred on it and scaled to its size. The glow is drawn for a
+ * 100 px globe. The globe's size on screen: radius 512 · 2^zoom / 2π / cos(lat)
+ * seen through MapLibre's perspective camera, 1.5 × the map's height from the
+ * centre (its default 36.87° field of view), so its edge is where the camera's
+ * sight line touches the sphere.
+ */
+const spaceGlow = $("space-glow");
+function placeSpaceGlow() {
+  const c = map.getCenter();
+  const f = 1.5 * map.getContainer().clientHeight;
+  const R = (512 * 2 ** map.getZoom()) / (2 * Math.PI) / Math.cos((c.lat * Math.PI) / 180);
+  const x = R / (f + R);
+  const radius = (f * x) / Math.sqrt(1 - x * x);
+  // zoomed in past the globe's edge, the map covers the space: no glow to place
+  const off = radius > 2 * Math.hypot(innerWidth, innerHeight);
+  spaceGlow.style.visibility = off ? "hidden" : "";
+  if (off) return;
+  const p = map.project(c);
+  spaceGlow.style.transform = `translate(${p.x}px, ${p.y}px) scale(${radius / 50})`;
+}
+placeSpaceGlow();
 
 map.on("movestart", (e) => {
   if (locked || !(e as { originalEvent?: Event }).originalEvent) return;
@@ -1699,7 +1742,8 @@ function showResult(r: Result, animate: boolean, view?: "ring" | "day") {
   if (dayDone()) startCountdown();
 
   revealDone.then(() => {
-    if (myAttempt === attempt) fitRings([{ center, radiusKm: puzzle.radiusKm * 1.3 }], animate ? 800 : 0);
+    if (myAttempt === attempt) fitRings([{ center, radiusKm: puzzle.radiusKm * 1.3 }], animate ? 800 : smoothFit ? 1400 : 0);
+    smoothFit = false;
   });
 
   // The green ring: the player's own if it hit the target (and, on a ring with
@@ -2536,7 +2580,7 @@ $("help-close").addEventListener("click", () => helpDialog.close());
 try {
   // a first visit plays the tutorial ring instead (marked seen once it's over: markTutorialSeen)
   if (!TUTORIAL && !localStorage.getItem(SEEN_KEY)) {
-    helpDialog.showModal();
+    landingDone.then(() => helpDialog.showModal());
     localStorage.setItem(SEEN_KEY, "1");
   }
 } catch {
@@ -2817,7 +2861,7 @@ if (TUTORIAL) {
   $("today-btn").hidden = true;
   $("puzzle-num").hidden = false;
   $("tut-skip").hidden = false;
-  setCoach("km");
+  landingDone.then(() => setCoach("km"));
   map.on("dragend", () => {
     if (coachStep === "drag") setCoach(ringTooSmall ? "zoom" : "place");
   });
@@ -2956,9 +3000,9 @@ function pickMap(): Promise<Difficulty> {
 }
 
 // a day whose map is already picked (or the tutorial): zoom in to the ring once the globe is up
-if (dayMap && !carried && !locked) map.once("load", () => setTimeout(() => zoomToRing(), 500));
+if (dayMap && !carried && !locked) map.once("load", () => landingDone.then(() => setTimeout(() => zoomToRing(), LANDING ? 150 : 500)));
 
-if (!dayMap && !dayDone()) {
+if (!dayMap && !dayDone()) landingDone.then(() => {
   // no ring until there's a map to play it on (also under a first visit's how-to-play)
   document.body.classList.add("picking-map");
   const ask = () =>
@@ -2978,7 +3022,7 @@ if (!dayMap && !dayDone()) {
   // first visit: the how-to-play comes first
   if (helpDialog.open) helpDialog.addEventListener("close", ask, { once: true });
   else ask();
-}
+});
 
 /**
  * Haptics where the browser allows it (Android Chrome and others; iPhones'
