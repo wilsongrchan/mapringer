@@ -42,6 +42,34 @@ import { loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Resul
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/**
+ * Units (Settings): only how distances are written. The rings themselves are
+ * the same for everyone (so scores compare). The default is miles for US
+ * English, kilometres for everyone else.
+ */
+const UNITS_KEY = "mapringer:units";
+const IMPERIAL = (() => {
+  try {
+    const v = localStorage.getItem(UNITS_KEY);
+    if (v === "metric" || v === "imperial") return v === "imperial";
+  } catch {
+    /* storage unavailable */
+  }
+  return /^en-US$/i.test(navigator.language);
+})();
+const KM_PER_MI = 1.609344;
+/** A distance's number as shown: whole km, or miles (one decimal under 10 mi). */
+function distNum(km: number): number {
+  if (!IMPERIAL) return Math.round(km);
+  const mi = km / KM_PER_MI;
+  return mi >= 10 ? Math.round(mi) : Math.round(mi * 10) / 10;
+}
+/** A distance as shown: "20 km", "12 mi", "6.2 mi" (or 公里 / 英里). */
+function dist(km: number): string {
+  const n = distNum(km);
+  return `${Number.isInteger(n) ? fmt(n) : n.toFixed(1)} ${t(IMPERIAL ? "unitMi" : "unitKm")}`;
+}
+
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 applyStaticText();
 
@@ -311,7 +339,7 @@ const heights = (m: number) => ({ m: fmt(m), ft: fmt(Math.round(m * 3.28084)) })
 function questText(q: Quest): string {
   if (q.kind === "continent") return t("questContinent", { continent: t(q.continent) });
   if (q.kind === "country") return t("questCountry", { country: countryName(q.country) });
-  if (q.kind === "nearCity") return t("questNearCity", { city: cityOf(q.city)?.[LANG] ?? q.city, km: q.km });
+  if (q.kind === "nearCity") return t("questNearCity", { city: cityOf(q.city)?.[LANG] ?? q.city, km: dist(q.km) });
   if (q.kind === "high") return t("questHigh", heights(q.m));
   if (q.kind === "touchSea") return t("questTouchSea", { sea: SEAS.find((x) => x.id === q.sea)?.[LANG] ?? q.sea });
   if (q.kind === "northOf") return t("questNorthOf", { lat: q.lat });
@@ -705,8 +733,8 @@ function renderPuzzle() {
   $("ring-no").setAttribute("aria-label", t("ringLabel", { n: stage + 1 }));
   $("challenge-line").innerHTML = t("challengeLine", {
     target: people(puzzle.target),
-    radius: fmt(puzzle.radiusKm),
-    article: article(puzzle.radiusKm),
+    radius: dist(puzzle.radiusKm),
+    article: article(distNum(puzzle.radiusKm)),
   });
   fitChallenge();
   renderQuest();
@@ -825,7 +853,7 @@ function syncZoomHint() {
   if (small === ringTooSmall && $("zoom-hint").hidden === !small) return;
   ringTooSmall = small;
   $("zoom-hint").hidden = !small;
-  if (small) $("zoom-hint").textContent = t("zoomHint", { r: fmt(puzzle.radiusKm) });
+  if (small) $("zoom-hint").textContent = t("zoomHint", { r: dist(puzzle.radiusKm) });
   if (TUTORIAL) tutorialRingSize(small);
   const btn = $("lock-btn"); // (drawOverlay can run before lockBtn below is set)
   btn.classList.toggle("need-zoom", small);
@@ -1748,10 +1776,10 @@ function showPlace(el: HTMLElement, at: LngLat, myAttempt: number, prefix = "�
 function showAnswer(r: Result, res: AnswerResult, animate: boolean) {
   const a = res.answer ?? res.best;
   if (!a) {
-    setAnswerLine("found", t("noneClose", { km: fmt(res.searchedKm) }));
+    setAnswerLine("found", t("noneClose", { km: dist(res.searchedKm) }));
     return;
   }
-  const where = t("away", { km: fmt(a.distanceKm) });
+  const where = t("away", { km: dist(a.distanceKm) });
   // under the target: "4 km away · Hong Kong", or the best miss "Best nearby (80%): 15 km away · …"
   setAnswerLine("found");
   showPlace($("answer-place"), a.center, attempt, res.answer ? `${where} · ` : t("noHit", { acc: a.accuracy.toFixed(1), where }));
@@ -1824,7 +1852,7 @@ async function findQuestAnswer(r: Result, q: Quest, myAttempt: number, animate: 
     el.hidden = true; // (only if the data couldn't load at all)
     return;
   }
-  const where = t("away", { km: fmt(haversineKm(player, shown.center)) });
+  const where = t("away", { km: dist(haversineKm(player, shown.center)) });
   const label = found ? t("questSample") : t("questSampleNear", { acc: shown.accuracy.toFixed(0) });
   showPlace(el, shown.center, myAttempt, `${label}${where} · `);
   setData("quest-answer", circleFeature(shown.center, puzzle.radiusKm));
@@ -2352,7 +2380,7 @@ $("help-btn").addEventListener("click", () => helpDialog.showModal());
   const video = $<HTMLVideoElement>("demo-video");
   const demo = $("demo");
   video.src = `${import.meta.env.BASE_URL}help/demo-${LANG}.mp4`;
-  $("demo-challenge").innerHTML = t("challengeLine", { target: people(6_500_000), radius: 20, article: "a" });
+  $("demo-challenge").innerHTML = t("challengeLine", { target: people(6_500_000), radius: dist(20), article: article(distNum(20)) });
   video.poster = `${import.meta.env.BASE_URL}help/demo-${LANG}.jpg`;
   const sync = () => {
     const s = video.currentTime;
@@ -2367,7 +2395,8 @@ $("help-btn").addEventListener("click", () => helpDialog.showModal());
   new MutationObserver(() => (helpDialog.open ? start() : video.pause())).observe(helpDialog, { attributes: true, attributeFilter: ["open"] });
   if (helpDialog.open) start();
 }
-$("lang-btn").addEventListener("click", () => {
+/** Before a reload (language, units): keep the map view, and in test mode where you are. */
+function stashPlace() {
   const c = map.getCenter();
   const keep: CarryOver = { camera: { center: [c.lng, c.lat], zoom: map.getZoom() } };
   if (UNLIMITED) keep.test = { day, practice, stage, results, map: dayMap };
@@ -2376,6 +2405,9 @@ $("lang-btn").addEventListener("click", () => {
   } catch {
     /* storage unavailable: the switch still works, from a fresh start */
   }
+}
+$("lang-btn").addEventListener("click", () => {
+  stashPlace();
   switchLanguage();
 });
 $("help-close").addEventListener("click", () => helpDialog.close());
@@ -2699,10 +2731,40 @@ $("replay-tut").addEventListener("click", () => {
 // ---- settings: text size ----
 const settingsDialog = $<HTMLDialogElement>("settings-dialog");
 const TS_KEY = "mapringer:text-size";
-function syncTextSizes() {
+function syncSettings() {
   const now = textScale();
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-ts]")) b.setAttribute("aria-checked", String(Number(b.dataset.ts) === now));
+  const theme = document.documentElement.dataset.theme ?? "auto";
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-theme-pick]")) b.setAttribute("aria-checked", String(b.dataset.themePick === theme));
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-units]")) b.setAttribute("aria-checked", String((b.dataset.units === "imperial") === IMPERIAL));
 }
+// light / dark / auto (the device's): straight away, and remembered (index.html applies it before the first paint)
+const THEME_KEY = "mapringer:theme";
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-theme-pick]"))
+  b.addEventListener("click", () => {
+    const pick = b.dataset.themePick!;
+    if (pick === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = pick;
+    try {
+      if (pick === "auto") localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, pick);
+    } catch {
+      /* storage unavailable: just this visit */
+    }
+    syncSettings();
+  });
+// km / miles: every distance on the page is written again, so reload (keeping your place, like a language switch)
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-units]"))
+  b.addEventListener("click", () => {
+    if ((b.dataset.units === "imperial") === IMPERIAL) return;
+    try {
+      localStorage.setItem(UNITS_KEY, b.dataset.units!);
+    } catch {
+      return; // (nowhere to remember it)
+    }
+    stashPlace();
+    location.reload();
+  });
 function applyTextSize(scale: number) {
   document.documentElement.style.setProperty("--ts", String(scale));
   document.documentElement.classList.toggle("big-text", scale > 1.05);
@@ -2712,11 +2774,11 @@ function applyTextSize(scale: number) {
   } catch {
     /* storage unavailable: just this visit */
   }
-  syncTextSizes();
+  syncSettings();
   dispatchEvent(new Event("resize")); // (everything that measures the panels does it again)
 }
 $("settings-btn").addEventListener("click", () => {
-  syncTextSizes();
+  syncSettings();
   settingsDialog.showModal();
 });
 $("settings-close").addEventListener("click", () => settingsDialog.close());

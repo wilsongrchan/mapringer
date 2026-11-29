@@ -18,7 +18,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111317;
     --fg: #f2f3f5;
     --muted: #9aa1ad;
@@ -27,6 +27,17 @@
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
+}
+
+/* (Settings: dark, whatever the device says) */
+:root[data-theme="dark"] {
+  --bg: #111317;
+  --fg: #f2f3f5;
+  --muted: #9aa1ad;
+  --card: rgba(24, 26, 31, 0.94);
+  --border: rgba(255, 255, 255, 0.1);
+  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
 }
 
 * {
@@ -1100,9 +1111,14 @@ dialog:modal {
 }
 
 @media (prefers-color-scheme: dark) {
-  .quest-head {
+  :root:not([data-theme="light"]) .quest-head {
     color: #f5b700;
   }
+}
+
+/* (Settings: dark, whatever the device says) */
+:root[data-theme="dark"] .quest-head {
+  color: #f5b700;
 }
 
 /* the whole quest box is a button: show what it's about on the map */
@@ -1208,9 +1224,14 @@ dialog:modal {
 }
 
 @media (prefers-color-scheme: dark) {
-  .quest-answer {
+  :root:not([data-theme="light"]) .quest-answer {
     color: #f5b700;
   }
+}
+
+/* (Settings: dark, whatever the device says) */
+:root[data-theme="dark"] .quest-answer {
+  color: #f5b700;
 }
 
 .quest-result.done {
@@ -1543,13 +1564,22 @@ dialog.confirm .dialog-actions button {
 }
 
 @media (prefers-color-scheme: dark) {
-  .grb .grm.lt {
+  :root:not([data-theme="light"]) .grb .grm.lt {
     display: none;
   }
 
-  .grb .grm.dk {
+  :root:not([data-theme="light"]) .grb .grm.dk {
     display: block;
   }
+}
+
+/* (Settings: dark, whatever the device says) */
+:root[data-theme="dark"] .grb .grm.lt {
+  display: none;
+}
+
+:root[data-theme="dark"] .grb .grm.dk {
+  display: block;
 }
 
 /* ---- dialog header: title + a close button that stays put while scrolling ---- */
@@ -2240,13 +2270,22 @@ dialog.map-pick[open]:not(:modal) {
 }
 
 @media (prefers-color-scheme: dark) {
-  .signin-title .grm.lt {
+  :root:not([data-theme="light"]) .signin-title .grm.lt {
     display: none;
   }
 
-  .signin-title .grm.dk {
+  :root:not([data-theme="light"]) .signin-title .grm.dk {
     display: block;
   }
+}
+
+/* (Settings: dark, whatever the device says) */
+:root[data-theme="dark"] .signin-title .grm.lt {
+  display: none;
+}
+
+:root[data-theme="dark"] .signin-title .grm.dk {
+  display: block;
 }
 
 /* while placing: zoom back out (above the lock-in ring, in its style: a hollow
@@ -2692,6 +2731,7 @@ dialog.stats .friend-title {
 }
 
 /* the picker's title takes focus on open (so no map looks pre-picked): no ring on it */
+#settings-title:focus,
 #pick-title:focus {
   outline: none;
 }
@@ -3455,5 +3495,31 @@ body.picking-map .tut-hint {
     animation: none;
     opacity: 0.5;
     transform: scale(2);
+  }
+}
+
+/* ---- settings: theme and units, one row of choices each ---- */
+.seg {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.seg button {
+  padding: 10px 6px;
+  font-size: calc(14px * var(--ts));
+  font-weight: 600;
+}
+
+.seg button[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .seg button:hover {
+    border-color: var(--accent);
   }
 }
