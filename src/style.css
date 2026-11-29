@@ -2917,7 +2917,8 @@ body[data-tut="pop"] .challenge-line .c-km {
   color: #fff;
   font-size: calc(15px * var(--ts));
   font-weight: 700;
-  /* (a longer note wraps, centred) */
+  /* (a longer note wraps, centred; a line break in the text starts a new line) */
+  white-space: pre-line;
   width: max-content;
   max-width: min(calc(340px * var(--ts)), calc(100vw - 32px));
   box-sizing: border-box;
