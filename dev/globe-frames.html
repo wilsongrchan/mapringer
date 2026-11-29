@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Dev only: the landing screen's spinning globe, one frame at a time, for
+         scripts/render_landing_globe.mjs (which records public/landing/globe.mp4).
+         The game's satellite map (Easy), no labels, on black, the globe filling the box. -->
+    <meta charset="UTF-8" />
+    <title>MapRinger · landing globe frames</title>
+    <style>
+      html, body { margin: 0; background: #000; }
+      #map { width: 360px; height: 360px; }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <script type="module">
+      import * as maplibregl from "maplibre-gl";
+      import "maplibre-gl/dist/maplibre-gl.css";
+      import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+      import { applyMapStyle, GLOBE } from "/src/difficulty.ts";
+
+      maplibregl.setWorkerUrl(maplibreWorkerUrl);
+      const LAT = 21.2; // (the game's start view: just south of Hong Kong)
+      const SIZE = 360, RADIUS = 176; // the globe's radius in the 360 px box
+      // the zoom for that radius, through MapLibre's perspective camera (1.5 × the height away)
+      const f = 1.5 * SIZE;
+      const x = RADIUS / Math.hypot(f, RADIUS);
+      const R = (x * f) / (1 - x);
+      const zoom = Math.log2((R * 2 * Math.PI * Math.cos((LAT * Math.PI) / 180)) / 512);
+
+      const map = new maplibregl.Map({
+        container: "map",
+        style: { version: 8, sources: {}, layers: [], projection: GLOBE },
+        center: [114.3, LAT],
+        zoom,
+        minZoom: -3,
+        interactive: false,
+        attributionControl: false,
+        fadeDuration: 0,
+        preserveDrawingBuffer: true,
+      });
+      // (every tile in, or at most 10 s: a stuck tile shouldn't stop the whole recording)
+      const idle = () => Promise.race([new Promise((r) => map.once("idle", r)), new Promise((r) => setTimeout(r, 10000))]);
+      window.ready = applyMapStyle(map, "easy", "en", () => ({ sources: {}, layers: [] })).then(async () => {
+        // no labels: they'd be specks
+        for (const l of map.getStyle().layers) if (l.type === "symbol") map.setLayoutProperty(l.id, "visibility", "none");
+        await idle();
+      });
+      /** Turn to `lng` and wait for every tile there. */
+      window.frame = async (lng) => {
+        map.jumpTo({ center: [lng, LAT] });
+        await idle();
+      };
+    </script>
+  </body>
+</html>

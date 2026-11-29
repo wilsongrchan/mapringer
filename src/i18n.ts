@@ -81,6 +81,7 @@ const en = {
   hideResults: "Hide results",
   points: (v: Vars) => `<strong>${v.points}</strong> / ${v.max} pts`,
   // the landing screen (landing.html, a mockup)
+  pickLastTime: "Last time",
   landingPlay: "Play now",
   landingWelcome: "Welcome back",
   daySummary: (v: Vars) => `Today <strong>${v.points}</strong> / ${v.max}`,
@@ -379,6 +380,7 @@ const zh: Record<Key, Entry> = {
   showResults: "顯示結果",
   hideResults: "隱藏結果",
   points: (v) => `<strong>${v.points}</strong> / ${v.max} 分`,
+  pickLastTime: "上次",
   landingPlay: "立即開始",
   landingWelcome: "歡迎回來",
   daySummary: (v) => `今日 <strong>${v.points}</strong> / ${v.max}`,

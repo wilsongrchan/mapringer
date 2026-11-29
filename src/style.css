@@ -65,14 +65,62 @@ body {
   inset: 0;
 }
 
-/* ---- the space around the globe (behind the map): the landing screen's indigo, darker far
-   out, with a pink glow right at the globe's edge (landing.css's colours). The glow is drawn
-   for a 100 px globe and moved and scaled onto the real one (main.ts placeSpaceGlow). ---- */
+/* ---- the space around the globe (behind the map): the landing artwork's own background
+   (MapRinger Landing.ai: its gradient and grain, nothing added), filling the screen like a cover
+   photo: the portrait artboard on phones, the landscape one on wider screens. Sizes are in the
+   artwork's points times --lp (px per point); the artboards are cropped 10 pt inside their edges,
+   past a light seam in the layer. The landing zooms into it and the game keeps it: main.ts
+   placeSpaceGlow keeps it on the globe, a little bigger as you zoom in, so its grain stays a
+   texture of the space. ---- */
+:root {
+  --art-w: 1159; /* the portrait artboard (1179 × 2556 pt, less 10 pt a side) */
+  --art-h: 2536;
+  --art-gx: 579; /* its globe's centre */
+  --art-gy: 1111;
+  --art-lockup-top: 1308; /* the top of its lockup */
+  --art-img: url("./assets/landing-portrait.jpg");
+  --lp: max(100vw / 1159, 100dvh / 2536);
+}
+
+/* (screens closer to the landscape artboard's shape than the portrait one's) */
+@media (min-aspect-ratio: 905/1000) {
+  :root {
+    --art-w: 3820; /* the landscape artboard (3840 × 2160 pt, less 10 pt a side) */
+    --art-h: 2140;
+    --art-gx: 1910;
+    --art-gy: 913;
+    --art-lockup-top: 1110;
+    --art-img: url("./assets/landing-landscape.jpg");
+    --lp: max(100vw / 3820, 100dvh / 2140);
+  }
+}
+
 .space {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #0c0d38;
+  background: #262a9b; /* (the artwork's indigo, under it) */
+}
+
+.space-art {
+  position: absolute;
+  left: calc(50% - var(--art-w) * var(--lp) / 2);
+  top: calc(50% - var(--art-h) * var(--lp) / 2);
+  width: calc(var(--art-w) * var(--lp));
+  height: calc(var(--art-h) * var(--lp));
+  background: var(--art-img) center / 100% 100% no-repeat;
+  transform-origin: calc(var(--art-gx) * var(--lp)) calc(var(--art-gy) * var(--lp));
+  will-change: transform;
+}
+
+/* where the artwork has its globe (landing-screen.ts and placeSpaceGlow read it) */
+.landing-spot {
+  position: absolute;
+  left: calc(50% + (var(--art-gx) - var(--art-w) / 2 - 113) * var(--lp));
+  top: calc(50% + (var(--art-gy) - var(--art-h) / 2 - 113) * var(--lp));
+  width: calc(226 * var(--lp));
+  height: calc(226 * var(--lp));
+  pointer-events: none;
 }
 
 .space-squeeze {
@@ -80,6 +128,9 @@ body {
   inset: 0;
 }
 
+/* over the artwork while playing: a thin pink glow at the globe's edge, and darker further out.
+   See-through, so the artwork (and its grain) shows through it. Drawn for a 50 px globe radius,
+   and moved and scaled onto the real one (main.ts placeSpaceGlow). */
 .space-glow {
   position: absolute;
   left: 0;
@@ -88,30 +139,19 @@ body {
   height: 2400px;
   margin: -1200px 0 0 -1200px; /* (centred on its origin, so translate() puts it on the globe's centre) */
   transform-origin: 50% 50%;
-  /* (for a 50 px globe radius) a thin pink band at the edge, then blue, then darker and darker */
   background: radial-gradient(
     circle closest-side,
-    #c9a3d0 0,
-    #c9a3d0 49px,
-    #9a83be 52px,
-    #6b65a8 56px,
-    #3f4f9f 63px,
-    #2b3399 74px,
-    #22268d 92px,
-    #1a1d70 130px,
-    #121450 220px,
-    #0c0d38 400px
+    rgb(214 170 214 / 0.6) 0,
+    rgb(214 170 214 / 0.6) 49px,
+    rgb(185 148 212 / 0.38) 52px,
+    rgb(150 128 205 / 0.14) 58px,
+    rgb(40 44 140 / 0) 66px,
+    rgb(12 13 56 / 0.14) 92px,
+    rgb(12 13 56 / 0.34) 140px,
+    rgb(10 11 48 / 0.55) 240px,
+    rgb(8 9 40 / 0.7) 400px
   );
   will-change: transform;
-}
-
-.space-grain {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.16;
-  mix-blend-mode: overlay;
 }
 
 .card {
@@ -188,6 +228,14 @@ a {
   color: var(--muted);
   font-weight: 500;
   font-size: calc(15px * var(--ts));
+}
+
+/* the artwork's lockup (index.html): its own ring and white letters (none of the old icon's stroke) */
+.brand .brand-lockup {
+  width: auto;
+  height: calc(27px * var(--ts));
+  stroke: none;
+  overflow: visible;
 }
 
 .icon-btn {
@@ -1338,6 +1386,11 @@ dialog:modal {
     height: 19px;
   }
 
+  .brand .brand-lockup {
+    width: auto;
+    height: calc(24px * var(--ts));
+  }
+
   .brand .num {
     font-size: calc(13px * var(--ts));
   }
@@ -1869,6 +1922,24 @@ dialog.map-pick .small {
 .map-options strong {
   display: block;
   font-size: calc(16px * var(--ts));
+}
+
+/* a returning player's map from last time: pre-selected, and labelled */
+.map-options button.last {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.map-options .last-tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: calc(11.5px * var(--ts));
+  font-style: normal;
+  font-weight: 600;
+  vertical-align: 2px;
 }
 
 .map-options button > span > span {
@@ -4006,12 +4077,10 @@ button.day-row.on {
 }
 
 /* ======== the landing screen (landing-screen.ts, from the artwork MapRinger Landing.ai) ========
-   Sizes follow the artwork (a 1179 × 2556 phone screen) through --landing-u, one artwork-width:
-   the phone's width, or on a wide screen 46% of its height. The globe is the game's own map,
-   shrunk (landing-screen.ts); the glow sits behind it in .space, the rest over it in #landing. */
+   Everything sits where the artwork has it, in its points times --lp (the space's artwork fills
+   the screen: see .space-art). The globe is a video, then the game's own map, both shrunk to the
+   artwork's globe (landing-screen.ts); the glow sits behind them in .space, the mark over them. */
 :root {
-  --landing-u: min(100vw, 46dvh);
-  --landing-indigo: #262a9b;
   --landing-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -4025,51 +4094,49 @@ body.landing #map {
   pointer-events: none;
 }
 
-/* the space: the artwork's indigo while landing, deepening to the game's own as it zooms in
-   (only then: the landing itself is there at once, nothing fades in) */
-body.landing-zoom .space {
-  transition: background-color 1.6s ease;
-}
-
 /* (#landing is shown from the first paint, before landing-screen.ts runs) */
 body.landing #landing {
   display: block;
 }
 
-body.landing:not(.landing-zoom) .space {
-  background-color: var(--landing-indigo);
-}
-
-/* the game's own glow at the globe's edge: hidden while landing, fading in as the globe grows */
+/* the game's own glow at the globe's edge: off while landing (the artwork's background is left
+   just as it is), fading in once the game has started */
 .space-squeeze {
-  transition: opacity 1.4s ease 0.4s;
+  transition: opacity 2.4s ease-in-out; /* (slowly: never a flash) */
 }
 
-body.landing:not(.landing-zoom) .space-squeeze {
+body.landing .space-squeeze {
   opacity: 0;
   transition: none;
 }
 
-/* the shrunk map grows back to full size (only while zooming in: the first shrink is instant) */
-#map {
-  transform-origin: 50% 50%;
+/* the landing's globe: a looping video of the satellite globe over the map's own (landing-screen.ts
+   puts it on the artwork's globe), masked to the globe's disc (the frames are on black). At the
+   tap the map, turned to the same spot underneath, takes over: the video simply goes. */
+.landing-globe-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-body.landing-zoom #map {
-  transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1);
+body:not(.landing) .landing-globe-layer,
+body.landing-zoom .landing-globe-layer {
+  display: none;
 }
 
-/* a blue globe while landing, like the artwork's ball, easing back to the map's own colours as it grows */
-#map canvas {
-  transition: filter 1.4s ease;
+.landing-globe {
+  position: absolute;
+  translate: -50% -50%;
+  /* (its globe is 352 of the frame's 360 px: the disc's edge at 97.8% of half the width) */
+  -webkit-mask-image: radial-gradient(circle closest-side, #000 96.9%, transparent 97.6%);
+  mask-image: radial-gradient(circle closest-side, #000 96.9%, transparent 97.6%);
 }
 
-body.landing:not(.landing-zoom) #map canvas {
-  filter: sepia(0.9) hue-rotate(172deg) saturate(2.6) brightness(0.86);
-  transition: none;
+body.landing:not(.landing-zoom) #map {
+  opacity: 0;
 }
 
-/* MapLibre's credits button is inside the shrunk map: hidden while landing */
+/* MapLibre's credits button: hidden while landing */
 #map .maplibregl-control-container {
   transition: opacity 0.6s ease;
 }
@@ -4078,70 +4145,40 @@ body.landing #map .maplibregl-control-container {
   opacity: 0;
 }
 
-/* ---- the glow: two layers that breathe, out of step (so it never feels mechanical) ---- */
-.landing-bg {
+/* ---- the breathing glow: light that swells and settles over the artwork's own glow, centred
+   on its globe ---- */
+.landing-glow-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transform-origin: 50% 44%; /* (the globe's centre: everything zooms in towards it) */
-  transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1), opacity 1.4s ease;
-}
-
-body:not(.landing) .landing-bg {
-  display: none;
+  transform-origin:
+    calc(50% + (var(--art-gx) - var(--art-w) / 2) * var(--lp))
+    calc(50% + (var(--art-gy) - var(--art-h) / 2) * var(--lp));
 }
 
 .landing-glow {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 44%;
-  /* (colours sampled from the artwork's background layer) */
+  transform-origin: inherit;
   background: radial-gradient(
-    circle calc(var(--landing-u) * 0.75) at 50% 44%,
-    #d4aed5 0%,
-    #cfa8d1 6%,
-    #ab88bc 13%,
-    #957db2 19%,
-    #8273a9 25%,
-    #7169a5 32%,
-    #6062a3 38%,
-    #4c58a1 45%,
-    #3a509f 51%,
-    #2b429c 60%,
-    #2a379c 68%,
-    #272c9c 82%,
-    rgb(38 42 155 / 0) 100%
+    circle calc(731 * var(--lp))
+      at calc(50% + (var(--art-gx) - var(--art-w) / 2) * var(--lp)) calc(50% + (var(--art-gy) - var(--art-h) / 2) * var(--lp)),
+    rgb(236 196 236 / 0.55),
+    rgb(190 150 220 / 0.28) 30%,
+    rgb(120 110 210 / 0.1) 62%,
+    rgb(80 90 200 / 0) 100%
   );
+  mix-blend-mode: soft-light;
   animation: landing-breathe 7.3s ease-in-out infinite;
 }
 
-/* a faint wide halo behind it, drifting on a slower breath */
-.landing-halo {
-  position: absolute;
-  inset: -20%;
-  transform-origin: 50% 44%;
-  background: radial-gradient(
-    ellipse calc(var(--landing-u) * 1.15) calc(var(--landing-u) * 1.25) at 50% 44%,
-    rgb(150 120 210 / 0.28),
-    rgb(70 80 190 / 0.12) 55%,
-    rgb(38 42 155 / 0) 100%
-  );
-  animation: landing-halo 11.7s ease-in-out infinite;
-}
-
 @keyframes landing-breathe {
-  0%, 100% { transform: scale(1); opacity: 0.94; }
-  38% { transform: scale(1.045); opacity: 1; }
-  70% { transform: scale(1.015); opacity: 0.97; }
+  0%, 100% { transform: scale(0.96); opacity: 0.35; }
+  38% { transform: scale(1.06); opacity: 1; }
+  70% { transform: scale(1.01); opacity: 0.6; }
 }
 
-@keyframes landing-halo {
-  0%, 100% { transform: scale(1) translate(0, 0); opacity: 0.85; }
-  33% { transform: scale(1.06) translate(1.2%, -0.8%); opacity: 1; }
-  66% { transform: scale(1.03) translate(-1%, 0.6%); opacity: 0.9; }
-}
-
-/* ---- over the globe: the grain and the mark ---- */
+/* ---- over the globe: the mark ---- */
 .landing {
   position: fixed;
   inset: 0;
@@ -4151,44 +4188,16 @@ body:not(.landing) .landing-bg {
   color: #fff;
 }
 
-/* the artwork's grain: shimmers like film */
-.landing-grain {
-  position: absolute;
-  inset: -8%;
-  width: 116%;
-  height: 116%;
-  opacity: 0.16;
-  mix-blend-mode: overlay;
-  transform-origin: 50% 44%;
-  transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1), opacity 1.2s ease 0.5s;
-}
-
-.landing-grain rect {
-  animation: landing-grain 0.9s steps(1) infinite;
-}
-
-@keyframes landing-grain {
-  0% { transform: translate(0, 0); }
-  12% { transform: translate(-3%, 2%); }
-  25% { transform: translate(2%, -3%); }
-  37% { transform: translate(-2%, -1%); }
-  50% { transform: translate(3%, 3%); }
-  62% { transform: translate(-1%, 3%); }
-  75% { transform: translate(1%, -2%); }
-  87% { transform: translate(-3%, -2%); }
-}
-
-/* the lockup at 54% of the height, and Play now or Welcome back under it */
+/* the lockup where the artwork has it (centred), and Play now or Welcome back under it */
 .landing-mark {
   position: absolute;
   left: 50%;
-  top: 54%;
+  top: calc(50% + (var(--art-lockup-top) - var(--art-h) / 2) * var(--lp));
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-top: calc(var(--landing-u) * -0.0228); /* (the lockup's middle at 54%: it's 114 of 1179 pt tall) */
   transform: translateX(-50%);
-  font-size: calc(var(--landing-u) * 0.0705);
+  font-size: calc(83 * var(--lp)); /* (the artwork's wordmark size) */
   line-height: 1;
   transition: opacity 0.5s ease, transform 0.8s var(--landing-ease);
 }
@@ -4198,17 +4207,65 @@ body:not(.landing) .landing-bg {
   line-height: 0;
 }
 
-/* the lockup is 45.7% of the artwork's width (538.8 of 1179 pt) */
-.landing-lockup img {
+/* the lockup (inline SVG, the artwork's outlines): 538.8 pt wide */
+.landing-lockup-svg {
   display: block;
-  width: calc(var(--landing-u) * 0.457);
+  width: calc(538.82 * var(--lp));
   height: auto;
+  overflow: visible;
+}
+
+/* the Chinese screen shows the artwork's Chinese lockup, 圈地家 (index.html sets body.lang-zh) */
+body.lang-zh .lockup-en,
+body:not(.lang-zh) .lockup-zh {
+  display: none;
+}
+
+.lockup-zh {
+  width: calc(324.92 * var(--lp)); /* (its own width: 圈地家 is shorter) */
+}
+
+/* ---- the logo's entrance: the orange ring draws itself (from the top), then the letters
+   appear one by one, left to right. --logo-end is when it's all there: Play now (or Welcome
+   back) follows. ---- */
+body {
+  --logo-end: 3s;
+}
+
+.lk-ring {
+  stroke-dasharray: 100;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(-90deg);
+  animation: logo-ring 1.3s 0.3s cubic-bezier(0.55, 0, 0.3, 1) both;
+}
+
+/* a returning player: no entrance for the logo (only Welcome back animates, after a second) */
+body.landing-returning {
+  --logo-end: 1s;
+}
+
+body.landing-returning :is(.lk-ring, .lk-glyph) {
+  animation: none;
+}
+
+@keyframes logo-ring {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+.lk-glyph {
+  animation: logo-fade 0.7s calc(1.2s + var(--i) * 0.12s) ease both;
+}
+
+@keyframes logo-fade {
+  from { opacity: 0; }
 }
 
 /* Play now: a liquid-glass pill (the header buttons' glass, on the glow), in the game's font */
 .landing-play {
   position: relative;
-  margin-top: calc(var(--landing-u) * 0.075);
+  margin-top: calc(88 * var(--lp));
   padding: 0.62em 1.9em 0.7em;
   border: none;
   border-radius: 999px;
@@ -4227,7 +4284,8 @@ body:not(.landing) .landing-bg {
   letter-spacing: 0.01em;
   cursor: pointer;
   pointer-events: auto;
-  animation: landing-rise 1.2s 0.55s var(--landing-ease) both;
+  /* (slowly, once the lockup is all there) */
+  animation: landing-fade 1.8s var(--logo-end, 2.4s) ease both;
   transition: background 0.2s, transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
@@ -4268,44 +4326,33 @@ body:not(.landing) .landing-bg {
   outline-offset: 3px;
 }
 
-/* Welcome back: the game's font, soft white; it shows up rising out of a blur while its letters draw together */
+/* Welcome back: the game's font, soft white; it appears left to right, a soft edge sweeping across
+   (a mask 2.6 × its width, solid on its left and clear on its right, sliding from right to left) */
 .landing-welcome {
-  margin: calc(var(--landing-u) * 0.05) 0 0;
+  margin: calc(59 * var(--lp)) 0 0;
   font-size: max(16px, 0.6em);
   font-weight: 500;
   letter-spacing: 0.02em;
   color: rgb(255 255 255 / 0.82);
-  animation: landing-welcome 1.1s var(--landing-ease) both;
+  -webkit-mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%);
+  mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%);
+  -webkit-mask-size: 260% 100%;
+  mask-size: 260% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: landing-sweep 1.3s cubic-bezier(0.45, 0, 0.25, 1) both;
 }
 
-@keyframes landing-welcome {
-  from { opacity: 0; filter: blur(8px); letter-spacing: 0.32em; translate: 0 10px; }
-  60% { filter: blur(0); }
+@keyframes landing-sweep {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; }
 }
 
-@keyframes landing-rise {
-  from { opacity: 0; translate: 0 12px; }
+@keyframes landing-fade {
+  from { opacity: 0; }
 }
 
-/* ---- zooming in, with depth: each layer at its own speed, as if flying towards the globe.
-   The near glow rushes out past the edges, the far halo follows slower, the grain barely
-   moves, and the mark falls back and fades. ---- */
-body.landing-zoom .landing-glow-layer {
-  transform: scale(3.2);
-  opacity: 0;
-}
-
-body.landing-zoom .landing-halo-layer {
-  transform: scale(1.8);
-  opacity: 0;
-  transition-duration: 1.8s;
-}
-
-body.landing-zoom .landing-grain {
-  transform: scale(1.12);
-  opacity: 0;
-}
-
+/* (and the mark falls back and fades) */
 body.landing-zoom .landing-mark {
   opacity: 0;
   transform: translateX(-50%) translateY(10px) scale(0.94);
@@ -4334,8 +4381,9 @@ body.landed dialog.map-pick[open] {
 
 @media (prefers-reduced-motion: reduce) {
   .landing-glow,
-  .landing-halo,
-  .landing-grain rect,
+  .landing-lockup-svg,
+  .lk-ring,
+  .lk-glyph,
   .landing-play,
   .landing-welcome {
     animation: none;

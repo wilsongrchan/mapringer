@@ -39,8 +39,8 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
-import { runLanding } from "./landing-screen";
-import { loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
+import { globeRadiusPx, runLanding } from "./landing-screen";
+import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -208,7 +208,18 @@ const map = new maplibregl.Map({
   reduceMotion: false,
 });
 /** Settles once the landing screen has zoomed into the game (at once without one): the game's start waits for it. */
-const landingDone: Promise<void> = LANDING ? runLanding(map, !firstVisit) : Promise.resolve();
+const landingDone: Promise<void> = LANDING
+  ? runLanding(map, !firstVisit, () => {
+      // where the game starts, in one move from the landing: the globe spins to Hong Kong (where
+      // the game's globe starts, and the tutorial's ring is) while zooming in, all the way down to
+      // the ring if there's one to play (the tutorial's, or a day whose map is picked)
+      const home: [number, number] = [114.3, 21.2];
+      const ring = !locked && dayMap ? ringZoom() : null;
+      return { center: home, zoom: ring ?? wholeGlobeZoom() };
+    }).then(() => {
+      map.setMinZoom(wholeGlobeZoom()); // (the landing let it go below, for its small globe)
+    })
+  : Promise.resolve();
 // (after the landing, the camera flies to the ring instead of jumping there)
 let smoothFit = LANDING;
 
@@ -239,12 +250,18 @@ addEventListener("resize", () => map.setMinZoom(wholeGlobeZoom()));
  */
 function zoomToRing(duration = 1400) {
   if (locked) return;
+  const zoom = ringZoom();
+  if (zoom !== null) map.easeTo({ zoom, duration, essential: true });
+}
+
+/** The zoom that draws the ring START_RING_PX across where the map is now, or null if it's already that big. */
+function ringZoom(): number | null {
   const c = map.getCenter();
   const a = map.project(c);
   const b = map.project([c.lng, Math.min(89, c.lat + puzzle.radiusKm / 111.32)]);
   const px = Math.hypot(b.x - a.x, b.y - a.y);
-  if (!(px > 0) || px >= START_RING_PX) return;
-  map.easeTo({ zoom: Math.min(map.getMaxZoom(), map.getZoom() + Math.log2(START_RING_PX / px)), duration, essential: true });
+  if (!(px > 0) || px >= START_RING_PX) return null;
+  return Math.min(map.getMaxZoom(), map.getZoom() + Math.log2(START_RING_PX / px));
 }
 
 // Zooming out past the whole globe: the globe (and the ring on it) squeezes a
@@ -319,7 +336,8 @@ function zoomToRing(duration = 1400) {
 if (import.meta.env.DEV) (window as unknown as { __map: maplibregl.Map }).__map = map; // for debugging
 prefetchStyles();
 // (the first style is a full load; gameLayers is defined below)
-queueMicrotask(() => applyMapStyle(map, difficulty, LANG, gameLayers, false));
+// (the landing screen's globe is the satellite map: the day's own map follows once it's in, landingIn)
+queueMicrotask(() => applyMapStyle(map, LANDING ? "easy" : difficulty, LANG, gameLayers, false));
 
 /** "an 8 km ring", "an 80 km ring", "an 11 km ring", otherwise "a …". */
 const article = (n: number) => (String(n).startsWith("8") || n === 11 || n === 18 ? "an" : "a");
@@ -1186,6 +1204,23 @@ map.once("load", () => {
   });
 });
 
+/**
+ * After the landing screen: its satellite globe turns into the day's own map with
+ * the game's ripple (as between rings). A day still to pick its map keeps the
+ * satellite globe under the picker; picking swaps it (pickMap's caller). A finished
+ * day's result brings its own map (showResult's reveal).
+ */
+if (LANDING)
+  landingDone.then(async () => {
+    if (!dayMap || locked || difficulty === "easy") {
+      if (!dayMap) difficulty = "easy"; // (what's on screen now: the pick swaps it if needed)
+      return;
+    }
+    await revealDone;
+    const c = map.project(map.getCenter());
+    await rippleTo({ x: c.x, y: c.y }, () => (styleSwap = applyMapStyle(map, difficulty, LANG, gameLayers)));
+  });
+
 map.on("move", () => {
   drawOverlay();
   placeSpaceGlow();
@@ -1196,28 +1231,22 @@ map.on("resize", () => {
 });
 
 /**
- * Keep the pink glow in the space around the globe (index.html .space-glow) on
- * the globe: centred on it and scaled to its size. The glow is drawn for a
- * 100 px globe. The globe's size on screen: radius 512 · 2^zoom / 2π / cos(lat)
- * seen through MapLibre's perspective camera, 1.5 × the map's height from the
- * centre (its default 36.87° field of view), so its edge is where the camera's
- * sight line touches the sphere.
+ * Keep the pink glow at the globe's edge (and the darker space further out, over
+ * the artwork's background: index.html .space) on the globe: centred on it and
+ * scaled to its size (it's drawn for a 50 px globe radius).
  */
-const spaceGlow = $("space-glow");
 function placeSpaceGlow() {
-  const c = map.getCenter();
-  const f = 1.5 * map.getContainer().clientHeight;
-  const R = (512 * 2 ** map.getZoom()) / (2 * Math.PI) / Math.cos((c.lat * Math.PI) / 180);
-  const x = R / (f + R);
-  const radius = (f * x) / Math.sqrt(1 - x * x);
+  const glow = document.getElementById("space-glow")!;
+  const radius = globeRadiusPx(map);
   // zoomed in past the globe's edge, the map covers the space: no glow to place
   const off = radius > 2 * Math.hypot(innerWidth, innerHeight);
-  spaceGlow.style.visibility = off ? "hidden" : "";
+  glow.style.visibility = off ? "hidden" : "";
   if (off) return;
-  const p = map.project(c);
-  spaceGlow.style.transform = `translate(${p.x}px, ${p.y}px) scale(${radius / 50})`;
+  const p = map.project(map.getCenter());
+  glow.style.transform = `translate(${p.x}px, ${p.y}px) scale(${radius / 50})`;
 }
 placeSpaceGlow();
+addEventListener("resize", placeSpaceGlow);
 
 map.on("movestart", (e) => {
   if (locked || !(e as { originalEvent?: Event }).originalEvent) return;
@@ -1559,6 +1588,7 @@ function setResultLayout(on: boolean) {
 
 /** Keep the rings in the middle of the part of the map the panels don't cover. */
 function applyLayoutPadding() {
+  if (document.body.classList.contains("landing")) return; // (the landing screen sets its own)
   map.setPadding({ left: sidebar() ? SIDEBAR_PX : 0, top: 0, right: 0, bottom: 0 });
 }
 applyLayoutPadding();
@@ -1696,7 +1726,7 @@ function showResult(r: Result, animate: boolean, view?: "ring" | "day") {
   const myAttempt = attempt;
   const center = { lng: r.lng, lat: r.lat };
   // start the reveal before the layout shifts the map, so the snapshot lines up
-  revealMap(r, animate);
+  revealMap(r, animate || smoothFit); // (after the landing screen, the map wipes over too, instead of jumping)
   refreshHints(); // locked in: the quest's hint shows on every difficulty
   $("play-panel").hidden = true;
   $("result-panel").hidden = false;
@@ -2977,7 +3007,23 @@ mapDialog.addEventListener("close", () => {
  */
 function openPicker() {
   $("pick-shade").hidden = false;
+  markLastMap();
   mapDialog.show();
+}
+
+/** A returning player: the map they picked last time (an earlier day) is marked "Last time" and pre-selected. */
+function markLastMap() {
+  const last = loadAllDayMaps()
+    .filter((d) => d.day < day)
+    .sort((a, b) => b.day - a.day)[0]?.map;
+  for (const b of mapDialog.querySelectorAll<HTMLButtonElement>("[data-map]")) {
+    const on = !PRACTICE && !TUTORIAL && b.dataset.map === last;
+    b.classList.toggle("last", on);
+    b.querySelector(".last-tag")?.remove();
+    if (on) b.querySelector("strong")!.append(Object.assign(document.createElement("em"), { className: "last-tag", textContent: t("pickLastTime") }));
+  }
+  const pre = mapDialog.querySelector<HTMLButtonElement>("[data-map].last");
+  if (pre) requestAnimationFrame(() => pre.focus({ preventScroll: true }));
 }
 
 /** Ask which map to play the day on. */
