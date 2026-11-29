@@ -351,8 +351,8 @@ const countryName = (id: string) => {
 
 const cityOf = (id: string) => CITIES.find((c) => c.id === id);
 
-/** A height in metres, and in feet for the English text ("1,000 m (3,281 ft)"). */
-const heights = (m: number) => ({ m: fmt(m), ft: fmt(Math.round(m * 3.28084)) });
+/** A height in the player's units: "2,000 m", or "6,562 ft" with imperial units (labels only, like dist). */
+const heights = (m: number) => ({ h: IMPERIAL ? `${fmt(Math.round(m * 3.28084))}\u00a0${t("unitFt")}` : `${fmt(m)}\u00a0${t("unitM")}` });
 
 function questText(q: Quest): string {
   if (q.kind === "continent") return t("questContinent", { continent: t(q.continent) });
@@ -1900,7 +1900,7 @@ function renderDayEnd() {
   );
   $("day-rows").replaceChildren(...rows);
   const total = results.reduce((n, r) => n + (r?.points ?? 0), 0);
-  $("day-total").textContent = `${results.map((r) => r!.emoji).join("")} ${fmtPoints(total)} / ${STAGES.reduce((n, st) => n + st.max, 0)}`;
+  $("day-total").textContent = `${fmtPoints(total)} / ${STAGES.reduce((n, st) => n + st.max, 0)}`;
 }
 
 let celebrated = false;
