@@ -17,6 +17,7 @@ import { populationInRing, preloadPopulation, readBlock, readCountryBlock, readL
 import {
   accuracy,
   dayRings,
+  DAY_MAX,
   fmt,
   fmtPoints,
   gradeRing,
@@ -1648,7 +1649,7 @@ function setMask(el: HTMLElement, mask: string) {
   el.style.setProperty("-webkit-mask-image", mask);
 }
 
-function showResult(r: Result, animate: boolean) {
+function showResult(r: Result, animate: boolean, view?: "ring" | "day") {
   const myAttempt = attempt;
   const center = { lng: r.lng, lat: r.lat };
   // start the reveal before the layout shifts the map, so the snapshot lines up
@@ -1679,6 +1680,17 @@ function showResult(r: Result, animate: boolean) {
   qr.textContent = r.questDone ? t("questDoneLine") : t("questMissedLine");
   if (r.highest !== undefined) qr.textContent += t("highestLine", heights(r.highest));
   renderDayEnd();
+  // a finished day: one card. Just finished: this ring's result, then the day's card 2 s
+  // later; reopened: the day's card; a ring picked from the day's card: that ring
+  if (dayDone() && !TUTORIAL) {
+    setCardView(view ?? (animate ? "ring" : "day"), false);
+    if (animate && !view) {
+      revealDone.then(() => {
+        clearTimeout(toDayTimer);
+        toDayTimer = window.setTimeout(() => myAttempt === attempt && cardView === "ring" && setCardView("day", true), 2000);
+      });
+    }
+  }
   updateRing();
   setCenters([{ kind: "mine", at: center }]);
   showPlace($("result-place"), center, myAttempt);
@@ -1865,7 +1877,7 @@ function startCountdown() {
 function renderDayEnd() {
   const done = dayDone();
   // the tutorial: Next ring after its first ring, then its end card after the second
-  $("next-btn").hidden = stage === 2 || !results[stage] || (TUTORIAL && stage >= 1);
+  $("next-btn").hidden = stage === 2 || !results[stage] || (TUTORIAL && stage >= 1) || done;
   $("tut-end").hidden = !TUTORIAL || stage < 1 || !results[stage];
   // the tutorial's first ring done: a little confetti, and Next ring asks to be tapped
   const callNext = TUTORIAL && stage === 0 && !!results[0];
@@ -1884,24 +1896,98 @@ function renderDayEnd() {
   $("share-btn").hidden = !done || PRACTICE;
   $("practice-btn").hidden = !done || UNLIMITED;
   $("replay-btn").hidden = !done || UNLIMITED;
-  // a finished day: Share and the countdown, then Other maps and Practice on a row of their own
-  document.querySelector(".actions")!.classList.toggle("day-done", done && !UNLIMITED);
   $("next-info").hidden = !done || UNLIMITED;
   // a finished day: the streak (all three rings, days in a row), which opens the stats
   const streak = done && !UNLIMITED ? currentStats().currentStreak : 0;
   $("streak-line").hidden = !streak;
   if (streak) $("streak-line").textContent = `${t("streakLine", { n: streak })} · ${t("seeStats")}`;
-  $("day-summary").hidden = !done;
-  if (!done) return;
-  const rows = results.map((r, i) =>
-    Object.assign(document.createElement("li"), {
-      innerHTML: `<span>${t("ringN", { n: i + 1 })}</span> <span>${r!.emoji}</span> <span><strong>${fmtPoints(r!.points)}</strong> / ${STAGES[i].max}</span>`,
-    }),
-  );
+  // looking at one ring of a finished day: a way back to the day's card
+  $("day-btn").hidden = !done || TUTORIAL;
+  if (!done) {
+    setCardView("ring", false);
+    return;
+  }
+  // the three rings: tap one for its result (the one on the map now is marked)
+  const rows = results.map((r, i) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = i === stage ? "day-row on" : "day-row";
+    b.innerHTML = `<span>${t("ringN", { n: i + 1 })}</span> <span>${r!.emoji}</span> <span><strong>${fmtPoints(r!.points)}</strong> / ${STAGES[i].max}</span>`;
+    b.addEventListener("click", () => reviewRing(i as Stage));
+    li.append(b);
+    return li;
+  });
   $("day-rows").replaceChildren(...rows);
   const total = results.reduce((n, r) => n + (r?.points ?? 0), 0);
-  $("day-total").textContent = `${fmtPoints(total)} / ${STAGES.reduce((n, st) => n + st.max, 0)}`;
+  $("day-total").textContent = `${fmtPoints(total)} / ${DAY_MAX}`;
+  if (cardView === "day") $("result-summary").innerHTML = t("daySummary", { points: fmtPoints(total), max: DAY_MAX });
 }
+
+// ---- a finished day: one card, showing either a ring's result or the day's card ----
+let cardView: "ring" | "day" = "ring";
+let toDayTimer = 0;
+
+/** Show the ring's result or the day's card in the results card (cross-fading when `animate`). */
+function setCardView(view: "ring" | "day", animate: boolean) {
+  clearTimeout(toDayTimer);
+  const swap = () => {
+    cardView = view;
+    const panel = $("result-panel");
+    panel.classList.toggle("day-card", view === "day");
+    $("day-view").hidden = view !== "day";
+    if (view === "day") renderDayEnd();
+    else if (locked) $("result-summary").innerHTML = t("summary", { pop: fmt(locked.population), emoji: locked.emoji, points: fmtPoints(locked.points), max: STAGES[locked.stage].max });
+  };
+  const box = $("result-details");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!animate || still || view === cardView) return swap();
+  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: "ease-in" }).finished.then(() => {
+    swap();
+    box.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "ease-out" });
+  });
+}
+
+/**
+ * A finished day: show ring `st`'s result. The ring on the map ripples over to
+ * that ring (same map, its own ring and answer), and the card shows its result.
+ */
+async function reviewRing(st: Stage) {
+  if (switching || !results[st]) return;
+  if (st === stage) return setCardView("ring", true);
+  switching = true;
+  const snap = $<HTMLCanvasElement>("reveal-snap");
+  try {
+    setInteractive(false);
+    attempt++; // drop the last ring's pending searches
+    setFriendRing(null);
+    await revealDone;
+    const c = map.project(map.getCenter());
+    await rippleTo({ x: c.x, y: c.y }, async () => {
+      stage = st;
+      puzzle = rings[st];
+      quest = questOf(puzzle);
+      locked = results[st];
+      setData("answer", EMPTY);
+      setData("quest-answer", EMPTY);
+      $("quest-answer").hidden = true;
+      setAnswerLine("hide");
+      renderPuzzle();
+      cardView = "ring";
+      showResult(locked!, false, "ring");
+      setCardView("ring", false);
+      await sleep(60);
+      await Promise.race([new Promise<void>((r) => map.once("idle", () => r())), sleep(700)]);
+    });
+  } catch (e) {
+    console.error(e);
+  } finally {
+    snap.hidden = true;
+    switching = false;
+    setInteractive(true);
+  }
+}
+$("day-btn").addEventListener("click", () => setCardView("day", true));
 
 let celebrated = false;
 /** A short burst of confetti from the top of the screen (not with reduced motion). */
@@ -1932,6 +2018,7 @@ function resetPlay() {
   locked = null;
   clearLockAnimation();
   $("result-panel").hidden = true;
+  setCardView("ring", false);
   $("play-panel").hidden = false;
   setResultLayout(false);
   setCollapsed(false, false);

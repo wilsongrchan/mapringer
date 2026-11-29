@@ -1667,7 +1667,7 @@ dialog.card {
   font-size: calc(14px * var(--ts));
 }
 
-.day-rows li {
+.day-row {
   display: grid;
   grid-template-columns: 1fr auto 5.5em;
   gap: 8px;
@@ -1675,7 +1675,7 @@ dialog.card {
   padding: 2px 0;
 }
 
-.day-rows li span:last-child {
+.day-row span:last-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -3404,7 +3404,7 @@ body.picking-map .tut-hint {
     padding: 8px 12px;
   }
 
-  .day-rows li {
+  .day-row {
     padding: 1px 0;
   }
 
@@ -3845,4 +3845,107 @@ dialog.stats {
 
 .stats-tabs::-webkit-scrollbar {
   display: none;
+}
+
+/* ---- a finished day: the results card turns into the day's card (main.ts setCardView) ---- */
+.result.day-card .result-grid,
+.result.day-card .quest-lines,
+.result.day-card .score-row,
+.result.day-card .verdict-row {
+  display: none;
+}
+
+/* the rings, total and countdown on the left; Other maps, Practice and Share on the right */
+.day-view:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.day-view .day-summary {
+  margin: 0;
+}
+
+/* each ring: tap for its result; the one on the map now is marked */
+button.day-row {
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 3px 6px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.day-row:hover {
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+
+button.day-row.on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.day-summary .next {
+  margin-top: 6px;
+  text-align: left;
+}
+
+.day-summary .next #countdown {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.day-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.day-btns button {
+  padding: 8px 12px;
+  font-size: calc(14px * var(--ts));
+  white-space: nowrap;
+}
+
+/* Share sits level with the total, at the bottom */
+.day-btns .primary {
+  margin-top: auto;
+}
+
+/* a narrow card (the desktop column, small phones): the buttons go under the rings instead,
+   Share across the top, then Other maps and Practice side by side */
+.result-details {
+  container-type: inline-size;
+}
+
+@container (max-width: 300px) {
+  .day-view:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day-btns {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .day-btns button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .day-btns .primary {
+    flex-basis: 100%;
+    order: -1;
+    margin-top: 0;
+  }
+}
+
+.day-summary .next #countdown {
+  display: inline;
 }

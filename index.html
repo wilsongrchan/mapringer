@@ -170,14 +170,24 @@
           </div>
           <div class="cta">
             <button class="primary" id="next-btn" data-i18n="nextRing" hidden>Next ring →</button>
-            <button class="primary" id="share-btn" data-i18n="shareResult" hidden>Share result</button>
+            <!-- a finished day, looking at one ring: back to the day's card -->
+            <button class="secondary" id="day-btn" data-i18n="dayTotalBtn" hidden>Today's total</button>
           </div>
         </div>
-        <!-- the day's three rings and total, once all three are played -->
-        <div class="day-summary" id="day-summary" hidden>
-          <ol class="day-rows" id="day-rows"></ol>
-          <div class="day-total"><span data-i18n="dayTotal">Today</span> <strong id="day-total"></strong></div>
-          <button class="streak-line" id="streak-line" hidden></button>
+        <!-- a finished day: the card turns into the day's card (main.ts setCardView). The three rings
+             (tap one for its result), the total and the countdown; Other maps, Practice and Share beside them -->
+        <div class="day-view" id="day-view" hidden>
+          <div class="day-summary" id="day-summary">
+            <ol class="day-rows" id="day-rows"></ol>
+            <div class="day-total"><span data-i18n="dayTotal">Today</span> <strong id="day-total"></strong></div>
+            <div class="next" id="next-info" hidden><span data-i18n="nextRingIn">Next ring in</span> <span id="countdown"></span></div>
+            <button class="streak-line" id="streak-line" hidden></button>
+          </div>
+          <div class="day-btns">
+            <button id="replay-btn" data-i18n="otherMaps" data-i18n-label="otherMapsLabel" hidden>Other maps</button>
+            <button id="practice-btn" data-i18n="practice" hidden>Practice</button>
+            <button class="primary" id="share-btn" data-i18n="shareResult" hidden>Share result</button>
+          </div>
         </div>
         <!-- the tutorial ring's end: on to the real rings, or another practice ring -->
         <div class="tut-end" id="tut-end" hidden>
@@ -186,13 +196,9 @@
           <button class="link-btn" id="tut-again" data-i18n="tutAgain">Try another practice ring</button>
         </div>
         <div class="actions">
-          <!-- once the day is done: today's rings again on another map, or a practice round (nothing saved) -->
-          <button id="replay-btn" data-i18n="otherMaps" data-i18n-label="otherMapsLabel" hidden>Other maps</button>
-          <button id="practice-btn" data-i18n="practice" hidden>Practice</button>
           <!-- test mode only -->
           <button id="again-btn" data-i18n="tryAgain" hidden>Try again</button>
           <button id="new-btn" data-i18n="newPuzzle" hidden>New puzzle</button>
-          <div class="next" id="next-info" hidden><span data-i18n="nextRingIn">Next ring in</span> <span id="countdown"></span></div>
         </div>
         </div>
         </div>
