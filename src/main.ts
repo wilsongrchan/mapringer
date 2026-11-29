@@ -52,7 +52,38 @@ const params = new URLSearchParams(location.search);
 const dayParam = Number(params.get("day"));
 // ?practice (the "Practice" button): random days on any map, retries, nothing saved
 const PRACTICE = params.has("practice");
-const UNLIMITED = PRACTICE || (params.has("unlimited") ? params.get("unlimited") !== "0" : import.meta.env.DEV);
+/**
+ * The tutorial ring: a first visit (nothing played, How to play never seen),
+ * "Replay tutorial" (?tutorial), or on the dev server ?firstvisit. One fixed,
+ * easy ring on the satellite map with step-by-step tips; nothing is saved.
+ */
+const SEEN_KEY = "mapringer:seen-help";
+const firstVisit = (() => {
+  if (import.meta.env.DEV && params.has("firstvisit")) return true;
+  try {
+    return !localStorage.getItem(SEEN_KEY) && !loadAllDays().length;
+  } catch {
+    return false;
+  }
+})();
+// (not from a friend's invite link or a link to a given day: those go straight in)
+const TUTORIAL = params.has("tutorial") || (firstVisit && !PRACTICE && !(Number(params.get("day")) > 0) && !params.has("friend"));
+/** The intro (the challenge's size, then its target), then a hand on the globe for each gesture. */
+type CoachStep = "km" | "pop" | "quest" | "drag" | "zoom" | "place";
+let coachStep: CoachStep | null = null; // (up here: the ring's first redraw already asks about it)
+/**
+ * The tutorial's two rings: a plain one, then one with a quest (an easy one
+ * from California: San Diego or Vancouver, say). Both fixed, so every first
+ * visit is the same.
+ */
+const TUTORIAL_RINGS: Puzzle[] = [
+  { number: 0, stage: 0, radiusKm: 20, target: 3_000_000 },
+  { number: 0, stage: 1, radiusKm: 30, target: 2_000_000 },
+];
+const TUTORIAL_QUEST: Quest = { kind: "touchSea", sea: "pacific" };
+/** The quest for a ring: the day's, or in the tutorial the fixed one (ring 2 only). */
+const questOf = (p: Puzzle): Quest | null => (TUTORIAL ? (p.stage === 1 ? TUTORIAL_QUEST : null) : questFor(p));
+const UNLIMITED = PRACTICE || TUTORIAL || (params.has("unlimited") ? params.get("unlimited") !== "0" : import.meta.env.DEV);
 // Each day is three rings, easy to hard, played one after another.
 /**
  * Switching language reloads the page. Just before, the game stashes where you
@@ -80,6 +111,7 @@ const randomDay = () => 1000 + Math.floor(Math.random() * 1e9);
 const startRandom = UNLIMITED && !(dayParam > 0);
 let day = carriedTest?.day ?? (dayParam > 0 ? dayParam : startRandom ? randomDay() : todaysNumber());
 let rings = dayRings(day);
+if (TUTORIAL) [rings[0], rings[1]] = TUTORIAL_RINGS;
 let results: (Result | null)[] = carriedTest?.results ?? ([0, 1, 2] as Stage[]).map((st) => (UNLIMITED ? null : loadResult(day, st)));
 /** The first ring not played yet (or the last ring once the day is done). */
 function nextStage(): Stage {
@@ -105,7 +137,7 @@ let attempt = 0; // bumps on every reset so stale async work is ignored
 // The player picks one map for the day (asked when the day starts) and plays
 // all three rings on it. Days played before there was a pick keep each ring's
 // old fixed map (ring 1 Easy, ring 2 Standard, ring 3 Hard).
-let dayMap: Difficulty | null = UNLIMITED ? (carriedTest?.map ?? null) : loadDayMap(day);
+let dayMap: Difficulty | null = TUTORIAL ? "easy" : UNLIMITED ? (carriedTest?.map ?? null) : loadDayMap(day);
 const ringMap = (st: Stage): Difficulty => dayMap ?? results[st]?.map ?? (dayDone() ? STAGES[st].map : "standard");
 let difficulty: Difficulty = ringMap(stage);
 
@@ -231,15 +263,24 @@ queueMicrotask(() => applyMapStyle(map, difficulty, LANG, gameLayers, false));
 const article = (n: number) => (String(n).startsWith("8") || n === 11 || n === 18 ? "an" : "a");
 
 /** Shrink an element's font until its text fits on one line (down to `minPx`). */
+/** The player's text size (Settings): 1 is the default. */
+function textScale(): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ts")) || 1;
+}
+
 function fitOneLine(el: HTMLElement, maxPx: number, minPx = 11) {
   el.style.fontSize = `${maxPx}px`;
   for (let px = maxPx; px > minPx && el.scrollWidth > el.clientWidth; px -= 0.5) el.style.fontSize = `${px - 0.5}px`;
 }
 
-// the question line: 19px on wide screens, 16px on phones (shrinks further to fit)
-const fitChallenge = () => fitOneLine($("challenge-line"), matchMedia("(min-width: 800px)").matches ? 17 : 15);
+// the question line: 17px on wide screens (two lines of 20px in the results column), 15px on phones (shrinks further to fit)
+const fitChallenge = () =>
+  fitOneLine(
+    $("challenge-line"),
+    (matchMedia("(min-width: 800px)").matches ? (document.body.classList.contains("showing-result") ? 20 : 17) : 15) * textScale(),
+  );
 
-let quest: Quest | null = questFor(puzzle);
+let quest: Quest | null = questOf(puzzle);
 /** The rings' centre dots on the map (see setCenters): mine, the answer, the quest's gold ring. */
 let centerPoints: { kind: CenterKind; at: LngLat }[] = [];
 
@@ -313,7 +354,7 @@ type BorderFC = {
 
 /**
  * Labels beside the quest's lines saying which side is which: "← Western
- * Hemisphere | Eastern Hemisphere →" along the meridians, and the continent
+ * Hemisphere | Eastern Hemisphere →" beside the meridians, and the continent
  * on each side of a continent border.
  */
 type SideFC = { type: "FeatureCollection"; features: { type: "Feature"; properties: { text: string; anchor: string; offset: [number, number] }; geometry: { type: "Point"; coordinates: [number, number] } }[] };
@@ -324,15 +365,69 @@ function sidePair(at: [number, number], first: string, second: string, orient: "
     ? [pt(`← ${first}`, "right", [-0.6, 0]), pt(`${second} →`, "left", [0.6, 0])]
     : [pt(`↑ ${first}`, "bottom", [0, -0.5]), pt(`↓ ${second}`, "top", [0, 0.5])];
 }
+/**
+ * The hemisphere labels: at most one pair per meridian (0° and 180°), at the
+ * point on the line nearest the lower middle of the screen, and only where that
+ * point is on the near side of the globe and on screen. The pair goes on
+ * whichever sides east and west really are on screen (the globe can be seen
+ * tilted or from over a pole), and the arrows point that way.
+ */
 function hemisphereSides(): SideFC["features"] {
   const out: SideFC["features"] = [];
-  for (const lat of [-45, -25, -5, 15, 35, 55]) {
-    out.push(...sidePair([0, lat], t("hemiWest"), t("hemiEast"), "ns"));
-    // at 180° the sides swap: the Eastern Hemisphere is to the west of it
-    out.push(...sidePair([180, lat], t("hemiEast"), t("hemiWest"), "ns"));
+  const c = map.getCenter();
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  const top = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--challenge-bottom")) || 120;
+  // aim below the middle, so the labels don't sit on the ring or its centre dot
+  const mid = { x: w / 2, y: top + (h - top) * 0.7 };
+  const rad = Math.PI / 180;
+  const angle = (lng: number, lat: number) =>
+    Math.acos(Math.min(1, Math.sin(lat * rad) * Math.sin(c.lat * rad) + Math.cos(lat * rad) * Math.cos(c.lat * rad) * Math.cos((lng - c.lng) * rad))) / rad;
+  // 8 arrows, by the screen direction they point (0 = right, then clockwise as y grows down)
+  const ARROWS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+  for (const m of [0, 180]) {
+    let best: { lat: number; d: number; x: number; y: number } | null = null;
+    for (let lat = -80; lat <= 80; lat += 1) {
+      if (angle(m, lat) > 65) continue; // round the back of the globe, or close to its rim
+      const p = map.project([m, lat]);
+      // (room for a label on either side, and clear of the challenge card and the bottom buttons)
+      if (p.x < 90 || p.x > w - 90 || p.y < top + 30 || p.y > h - 60) continue;
+      const d = Math.hypot(p.x - mid.x, p.y - mid.y);
+      if (!best || d < best.d) best = { lat, d, x: p.x, y: p.y };
+    }
+    if (!best) continue;
+    // which way is east, on screen, at that point
+    const e = map.project([m + 0.5, best.lat]);
+    const len = Math.hypot(e.x - best.x, e.y - best.y) || 1;
+    const dx = (e.x - best.x) / len;
+    const dy = (e.y - best.y) / len;
+    const side = (sx: number, sy: number, name: string) => {
+      const arrow = ARROWS[(Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) + 8) % 8];
+      const horizontal = Math.abs(sx) >= Math.abs(sy);
+      const anchor = horizontal ? (sx > 0 ? "left" : "right") : sy > 0 ? "top" : "bottom";
+      // the arrow on the outside: "← West", "East →", "↑ North-ish" above, below with the arrow after
+      const text = horizontal ? (sx > 0 ? `${name} ${arrow}` : `${arrow} ${name}`) : sy > 0 ? `${name} ${arrow}` : `${arrow} ${name}`;
+      out.push({
+        type: "Feature",
+        properties: { text, anchor, offset: [sx * 0.7, sy * 0.7] },
+        geometry: { type: "Point", coordinates: [m, best!.lat] },
+      });
+    };
+    // east of 0° is the Eastern Hemisphere; east of 180° is the Western one
+    side(dx, dy, t(m === 0 ? "hemiEast" : "hemiWest"));
+    side(-dx, -dy, t(m === 0 ? "hemiWest" : "hemiEast"));
   }
   return out;
 }
+/** Hemisphere quests: the labels follow the camera (one redraw per frame at most). */
+let hemiSidesOn = false;
+let hemiFrame = 0;
+map.on("move", () => {
+  if (!hemiSidesOn || hemiFrame) return;
+  hemiFrame = requestAnimationFrame(() => {
+    hemiFrame = 0;
+    if (hemiSidesOn) setSides(hemisphereSides());
+  });
+});
 function setSides(features: SideFC["features"]) {
   sidesData = { type: "FeatureCollection", features };
   (map.getSource("quest-sides") as maplibregl.GeoJSONSource | undefined)?.setData(sidesData);
@@ -391,7 +486,8 @@ function refreshHints() {
   syncQuestGo();
   const myQuest = quest;
   borderLines = [];
-  setSides(showHints() && quest && (quest.kind === "west" || quest.kind === "east") ? hemisphereSides() : []);
+  hemiSidesOn = !!(showHints() && quest && (quest.kind === "west" || quest.kind === "east"));
+  setSides(hemiSidesOn ? hemisphereSides() : []);
   if (showHints() && showPlaceHints() && quest && (quest.kind === "continent" || quest.kind === "twoContinents")) {
     const only = quest.kind === "continent" ? quest.continent : null;
     bordersGeo ??= fetch(`${import.meta.env.BASE_URL}hints/continent-borders.geojson`).then((r) => r.json() as Promise<BorderFC>);
@@ -603,7 +699,7 @@ function renderQuest() {
 }
 
 function renderPuzzle() {
-  $("puzzle-num").textContent = practice ? t("practiceTag") : `#${day}${UNLIMITED ? t("testTag") : ""}`;
+  $("puzzle-num").textContent = TUTORIAL ? t("tutorialTag") : practice ? t("practiceTag") : `#${day}${UNLIMITED ? t("testTag") : ""}`;
   // the ring number badge: "2/3", read out as "Ring 2 of 3"
   $("ring-no-n").textContent = String(stage + 1);
   $("ring-no").setAttribute("aria-label", t("ringLabel", { n: stage + 1 }));
@@ -619,7 +715,7 @@ renderPuzzle();
 addEventListener("resize", fitChallenge);
 document.fonts?.ready.then(fitChallenge);
 
-if (UNLIMITED) {
+if (UNLIMITED && !TUTORIAL) {
   $("again-btn").hidden = false;
   $("new-btn").hidden = false;
   $("next-info").hidden = true;
@@ -707,6 +803,34 @@ function drawOverlay() {
   }
   overlayPath.setAttribute("d", d);
   for (const el of overlayExtras) el.setAttribute("d", d);
+  syncZoomHint();
+}
+
+/**
+ * Zoomed out, the ring is a few pixels across (just the centre dot): say
+ * "Zoom in to see your 20 km ring", and Lock in waits until it's visible, so
+ * nobody spends their one try on a ring they never saw.
+ */
+const MIN_RING_PX = 14; // the ring's radius on screen
+let ringTooSmall = false;
+function syncZoomHint() {
+  const placing = !locked && !lockingAt;
+  let small = false;
+  if (placing) {
+    const c = map.getCenter();
+    const a = map.project(c);
+    const b = map.project([c.lng, Math.min(89, c.lat + puzzle.radiusKm / 111.32)]);
+    small = Math.hypot(b.x - a.x, b.y - a.y) < MIN_RING_PX;
+  }
+  if (small === ringTooSmall && $("zoom-hint").hidden === !small) return;
+  ringTooSmall = small;
+  $("zoom-hint").hidden = !small;
+  if (small) $("zoom-hint").textContent = t("zoomHint", { r: fmt(puzzle.radiusKm) });
+  if (TUTORIAL) tutorialRingSize(small);
+  const btn = $("lock-btn"); // (drawOverlay can run before lockBtn below is set)
+  btn.classList.toggle("need-zoom", small);
+  if (small) btn.setAttribute("aria-disabled", "true");
+  else btn.removeAttribute("aria-disabled");
 }
 
 /** Map gestures on / off (off while the lock-in animation plays). */
@@ -1014,8 +1138,27 @@ map.on("movestart", (e) => {
 const lockBtn = $<HTMLButtonElement>("lock-btn");
 
 lockBtn.addEventListener("click", async () => {
+  if (ringTooSmall) {
+    // not yet: nudge the hint instead
+    const hint = $("zoom-hint");
+    hint.classList.remove("nudge");
+    void hint.offsetWidth; // (restart the animation)
+    hint.classList.add("nudge");
+    if (TUTORIAL) {
+      const hint = $("tut-hint");
+      hint.classList.remove("nudge");
+      void hint.offsetWidth;
+      hint.classList.add("nudge");
+    }
+    buzz(40);
+    return;
+  }
   const c = map.getCenter().wrap();
   const center = { lng: c.lng, lat: c.lat };
+  // the tutorial: a ring far off the target isn't locked in; the note says so,
+  // and an arrow beside the ring points to a city that would do
+  if (TUTORIAL && (await tutorialTooFarOff(center))) return;
+  if (TUTORIAL) setCoach(null);
   const myAttempt = attempt;
   lockBtn.disabled = true;
   lockBtn.classList.add("counting");
@@ -1381,7 +1524,7 @@ function gaugeCaption(r: Result): string {
 
 /** "Only 64% too many people" always on one line: the font shrinks to fit its column. */
 const fitCaption = () => {
-  if (!$("result-panel").hidden) fitOneLine($("gauge-caption"), wide.matches ? 15 : 14, 10);
+  if (!$("result-panel").hidden) fitOneLine($("gauge-caption"), (wide.matches ? 15 : 14) * textScale(), 10);
 };
 addEventListener("resize", fitCaption);
 
@@ -1717,7 +1860,23 @@ function startCountdown() {
  */
 function renderDayEnd() {
   const done = dayDone();
-  $("next-btn").hidden = stage === 2 || !results[stage];
+  // the tutorial: Next ring after its first ring, then its end card after the second
+  $("next-btn").hidden = stage === 2 || !results[stage] || (TUTORIAL && stage >= 1);
+  $("tut-end").hidden = !TUTORIAL || stage < 1 || !results[stage];
+  // the tutorial's first ring done: a little confetti, and Next ring asks to be tapped
+  const callNext = TUTORIAL && stage === 0 && !!results[0];
+  $("next-btn").classList.toggle("tut-call", callNext);
+  if (callNext && !celebrated) {
+    celebrated = true;
+    setTimeout(confetti, 350);
+    // and a word, in the tutorial's usual place under the challenge card
+    const note = $("tut-note");
+    note.textContent = t("tutGoodJob");
+    fitTutNote(false);
+    note.hidden = false;
+    delete note.dataset.kind;
+    placeTutNote();
+  }
   $("share-btn").hidden = !done || PRACTICE;
   $("practice-btn").hidden = !done || UNLIMITED;
   $("replay-btn").hidden = !done || UNLIMITED;
@@ -1738,6 +1897,28 @@ function renderDayEnd() {
   $("day-rows").replaceChildren(...rows);
   const total = results.reduce((n, r) => n + (r?.points ?? 0), 0);
   $("day-total").textContent = `${results.map((r) => r!.emoji).join("")} ${fmtPoints(total)} / ${STAGES.reduce((n, st) => n + st.max, 0)}`;
+}
+
+let celebrated = false;
+/** A short burst of confetti from the top of the screen (not with reduced motion). */
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colors = ["#e4572e", "#f5b700", "#2a9d8f", "#5b9bd5", "#ffffff", "#7b4fd6"];
+  const bits: HTMLElement[] = [];
+  for (let i = 0; i < 70; i++) {
+    const el = document.createElement("i");
+    el.className = "confetti";
+    el.style.left = `${Math.random() * 100}vw`;
+    el.style.background = colors[i % colors.length];
+    el.style.setProperty("--x", `${(Math.random() - 0.5) * 160}px`);
+    el.style.setProperty("--r", `${(Math.random() - 0.5) * 900}deg`);
+    el.style.setProperty("--d", `${1.6 + Math.random() * 1.4}s`);
+    el.style.animationDelay = `${Math.random() * 0.35}s`;
+    if (i % 3 === 0) el.style.borderRadius = "50%";
+    bits.push(el);
+  }
+  document.body.append(...bits);
+  setTimeout(() => bits.forEach((b) => b.remove()), 3600);
 }
 
 /** Back to placing a ring (the current stage's), on the day's map. */
@@ -1813,11 +1994,16 @@ async function startRing(st: Stage) {
     await rippleTo({ x: c.x, y: c.y }, () => {
       stage = st;
       puzzle = rings[st];
-      quest = questFor(puzzle);
+      quest = questOf(puzzle);
       renderPuzzle();
       resetPlay();
       return styleSwap;
     });
+    // the tutorial's second ring: first, what a quest is (and the arrow waits for a turned-down lock-in again)
+    if (TUTORIAL && st === 1) {
+      tutGuideOn = false;
+      setCoach("quest");
+    }
   } catch (e) {
     console.error(e);
   } finally {
@@ -2194,12 +2380,356 @@ $("lang-btn").addEventListener("click", () => {
 });
 $("help-close").addEventListener("click", () => helpDialog.close());
 try {
-  if (!localStorage.getItem("mapringer:seen-help")) {
+  // a first visit plays the tutorial ring instead (marked seen once it's over: markTutorialSeen)
+  if (!TUTORIAL && !localStorage.getItem(SEEN_KEY)) {
     helpDialog.showModal();
-    localStorage.setItem("mapringer:seen-help", "1");
+    localStorage.setItem(SEEN_KEY, "1");
   }
 } catch {
   /* storage unavailable */
+}
+
+// ---- the tutorial ring: drag, zoom, place and lock in, one tip at a time ----
+// a finger, or a phone-sized screen (also the preview's phones, driven by a mouse): pinch, not scroll
+const TOUCH = matchMedia("(pointer: coarse), (max-width: 599px)").matches;
+function setCoach(step: CoachStep | null) {
+  coachStep = step;
+  const intro = step === "km" || step === "pop" || step === "quest";
+  const gesture = step === "drag" || step === "zoom" || step === "place";
+  document.body.classList.toggle("tut-intro-on", intro);
+  document.body.classList.toggle("coaching", gesture);
+  if (step) document.body.dataset.tut = step;
+  else delete document.body.dataset.tut;
+  $("tut-shade").hidden = !intro;
+  $("tut-hint").hidden = !gesture;
+  // every tutorial note goes in one place: the label just under the challenge card
+  const note =
+    step === "km"
+      ? t("tutFixedSize")
+      : step === "pop"
+        ? t("tutTargetPop")
+        : step === "quest"
+          ? t("tutQuestNote")
+          : step === "zoom"
+              ? t(TOUCH ? "tutZoomTouch" : "tutZoom")
+              : "";
+  $("tut-note").hidden = !note;
+  $("tut-note").textContent = note;
+  fitTutNote(false);
+  delete $("tut-note").dataset.kind;
+  if (note) placeTutNote();
+  // each highlight stays about 2 s (a tap moves on sooner)
+  clearTimeout(tutTimer);
+  if (intro) tutTimer = window.setTimeout(nextIntro, step === "quest" ? 3200 : 2200);
+  if (gesture) {
+    const hint = $("tut-hint");
+    hint.dataset.step = step;
+    hint.dataset.input = TOUCH ? "touch" : "mouse";
+    if (step === "drag") dragShowings = 0;
+    placeTutHint();
+  }
+  syncTutGuide();
+}
+let tutTimer: number | undefined;
+/** The note on one line (shrinking its text to fit), or wrapping as usual. */
+function fitTutNote(oneLine: boolean) {
+  const note = $("tut-note");
+  note.classList.toggle("one-line", oneLine);
+  note.style.fontSize = "";
+  if (oneLine && !note.hidden) fitOneLine(note, 15 * textScale(), 11);
+}
+/**
+ * The tutorial's label, just under the challenge card: in the intro, pointing
+ * up at the part that's lit up; otherwise centred, with no arrow.
+ */
+function placeTutNote() {
+  const note = $("tut-note");
+  const sel = coachStep === "km" ? "#challenge-line .c-km" : coachStep === "pop" ? "#challenge-line .c-pop" : coachStep === "quest" ? "#quest .quest-star" : null;
+  note.classList.toggle("no-arrow", !sel);
+  const lit = sel ? document.querySelector<HTMLElement>(sel) : null;
+  if (!lit) {
+    note.style.left = "50%";
+    return;
+  }
+  const r = lit.getBoundingClientRect();
+  const half = note.offsetWidth / 2;
+  const x = Math.max(16 + half, Math.min(innerWidth - 16 - half, r.left + r.width / 2));
+  note.style.left = `${Math.round(x)}px`;
+  // (the arrow keeps pointing at the word, even when the label is pushed in from the edge)
+  note.style.setProperty("--arrow-x", `${Math.round(r.left + r.width / 2 - (x - half))}px`);
+}
+/** On from the intro's highlights: the size, then the target, then play. */
+function nextIntro() {
+  if (coachStep === "km") setCoach("pop");
+  else if (coachStep === "pop" || coachStep === "quest") setCoach(ringTooSmall ? "drag" : "place");
+}
+
+/**
+ * Where the hand goes: on the globe (just below the centre dot) for dragging
+ * and zooming; on the Lock in button, with its caption to the left, for the last step.
+ */
+function placeTutHint() {
+  const el = $("tut-hint");
+  if (coachStep === "place") {
+    const r = $("lock-btn").getBoundingClientRect();
+    el.style.left = "";
+    el.style.right = `${Math.round(innerWidth - (r.left + r.width / 2) - 18)}px`;
+    el.style.top = `${Math.round(r.top + r.height / 2 - 6)}px`;
+  } else {
+    el.style.right = "";
+    el.style.left = "50%";
+    el.style.top = "calc(50% + 34px)";
+  }
+}
+addEventListener("resize", () => {
+  if (coachStep) placeTutHint();
+  if (coachStep) placeTutNote();
+});
+/** The ring just became visible (or too small again): on to the next tip, or back one. */
+function tutorialRingSize(small: boolean) {
+  if (coachStep !== "drag" && coachStep !== "zoom" && coachStep !== "place") return;
+  if (small && coachStep === "place") setCoach("zoom");
+  else if (!small && coachStep !== "place") setCoach("place");
+}
+// the drag step's note ("Try a crowded city") only from the hand's second showing:
+// whoever gets it straight away never needs it (it appears while the hand is hidden)
+let dragShowings = 0;
+$("tut-hint").addEventListener("animationiteration", (e) => {
+  if (e.target !== e.currentTarget || coachStep !== "drag" || ++dragShowings !== 1) return;
+  const note = $("tut-note");
+  note.textContent = t("tutDragCity");
+  fitTutNote(false);
+  note.hidden = false;
+  placeTutNote();
+});
+
+/**
+ * The tutorial's guide: cities where each tutorial ring comes out close to
+ * its target (measured on the real data; the second ring's also touch the
+ * Pacific). While the ring is far from all of them, an arrow beside the ring
+ * points to the nearest, with its name.
+ */
+const TUT_SPOTS: { id: string; lng: number; lat: number }[][] = [
+  [
+    { id: "chicago", lng: -87.63, lat: 41.88 },
+    { id: "toronto", lng: -79.38, lat: 43.65 },
+    { id: "philadelphia", lng: -75.17, lat: 39.95 },
+    { id: "washington", lng: -77.04, lat: 38.9 },
+    { id: "montreal", lng: -73.57, lat: 45.5 },
+    { id: "rome", lng: 12.5, lat: 41.9 },
+    { id: "milan", lng: 9.19, lat: 45.46 },
+    { id: "sydney", lng: 151.21, lat: -33.87 },
+    { id: "melbourne", lng: 144.96, lat: -37.81 },
+    { id: "kaohsiung", lng: 120.3, lat: 22.63 },
+  ],
+  [
+    { id: "sanDiego", lng: -117.15, lat: 32.83 },
+    { id: "seattle", lng: -122.33, lat: 47.61 },
+    { id: "vancouver", lng: -123.12, lat: 49.28 },
+    { id: "brisbane", lng: 153.03, lat: -27.47 },
+    { id: "auckland", lng: 174.76, lat: -36.85 },
+    { id: "panama", lng: -79.52, lat: 8.98 },
+    { id: "sendai", lng: 140.87, lat: 38.27 },
+  ],
+];
+/** Set once a lock-in was turned down (too few or too many people): only then does the arrow show. */
+let tutGuideOn = false;
+let tutChecking = false;
+/**
+ * The tutorial's lock-in check: count the ring first (and on the second ring,
+ * check the quest). Within half to double the target, and the quest done, lock
+ * in as usual; otherwise say so (the note), show the arrow to a city that
+ * would do, and stay put.
+ */
+async function tutorialTooFarOff(center: LngLat): Promise<boolean> {
+  if (tutChecking) return true;
+  tutChecking = true;
+  lockBtn.classList.add("counting");
+  try {
+    const [n, questOk] = await Promise.all([populationInRing(center, puzzle.radiusKm), quest ? questOkAt(quest, center) : true]);
+    const ratio = n / puzzle.target;
+    if (ratio >= 0.5 && ratio <= 2 && questOk) return false;
+    tutGuideOn = true;
+    const note = $("tut-note");
+    // (the quest first: the second ring is there to teach it)
+    note.textContent = !questOk
+      ? t("tutQuestMissed")
+      : t(ratio < 0.5 ? "tutTooFew" : "tutTooMany", { target: people(puzzle.target) });
+    note.dataset.kind = "off";
+    note.hidden = false;
+    // the quest note stays on one line (smaller text if it must)
+    fitTutNote(!questOk);
+    placeTutNote();
+    note.classList.remove("nudge");
+    void note.offsetWidth;
+    note.classList.add("nudge");
+    buzz([30, 40, 30]);
+    syncTutGuide();
+    return true;
+  } catch {
+    return false; // (couldn't count: just lock in)
+  } finally {
+    tutChecking = false;
+    lockBtn.classList.remove("counting");
+  }
+}
+/** The city the arrow names, glowing on the map (made on first use). */
+let cityGlow: maplibregl.Marker | null = null;
+function showCityGlow(at: { lng: number; lat: number } | null) {
+  if (!at) {
+    cityGlow?.remove();
+    return;
+  }
+  if (!cityGlow) {
+    const el = document.createElement("div");
+    el.className = "tut-city-glow";
+    el.innerHTML = "<i></i><i></i>";
+    cityGlow = new maplibregl.Marker({ element: el });
+  }
+  cityGlow.setLngLat([at.lng, at.lat]).addTo(map);
+}
+function syncTutGuide() {
+  const el = $("tut-guide");
+  const spots = TUT_SPOTS[stage] ?? [];
+  const placing = (coachStep === "drag" || coachStep === "zoom" || coachStep === "place") && !locked && !lockingAt;
+  const c = map.getCenter();
+  const here = { lng: c.lng, lat: c.lat };
+  let best: { id: string; lng: number; lat: number } | null = null;
+  let bestKm = Infinity;
+  for (const s of spots) {
+    const d = haversineKm(here, s);
+    if (d < bestKm) [best, bestKm] = [s, d];
+  }
+  // close enough to one: no arrow
+  if (!TUTORIAL || !tutGuideOn || !placing || !best || bestKm < Math.max(puzzle.radiusKm * 1.5, 25)) {
+    // there now: the "not enough people here" note has done its job
+    if (tutGuideOn && placing && best && bestKm < Math.max(puzzle.radiusKm * 1.5, 25)) {
+      const note = $("tut-note");
+      if (note.dataset.kind === "off") note.hidden = true;
+    }
+    el.hidden = true;
+    showCityGlow(null);
+    return;
+  }
+  showCityGlow(best);
+  // which way it is on screen: projected when it's on this side of the globe, else by compass bearing
+  const a = map.project(c);
+  let dx: number;
+  let dy: number;
+  if (bestKm < 5000) {
+    const b = map.project([best.lng, best.lat]);
+    [dx, dy] = [b.x - a.x, b.y - a.y];
+  } else {
+    const rad = Math.PI / 180;
+    const f1 = here.lat * rad, f2 = best.lat * rad, dl = (best.lng - here.lng) * rad;
+    const brg = Math.atan2(Math.sin(dl) * Math.cos(f2), Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl)) - map.getBearing() * rad;
+    [dx, dy] = [Math.sin(brg), -Math.cos(brg)];
+  }
+  const ang = Math.atan2(dy, dx);
+  // just outside the ring, on the side the city is
+  const edge = map.project([c.lng, Math.min(89, c.lat + puzzle.radiusKm / 111.32)]);
+  const ringPx = Math.hypot(edge.x - a.x, edge.y - a.y);
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  const dist = Math.max(56, Math.min(ringPx + 40, Math.min(w, h) / 2 - 60));
+  const x = Math.max(70, Math.min(w - 70, a.x + Math.cos(ang) * dist));
+  const y = Math.max(90, Math.min(h - 90, a.y + Math.sin(ang) * dist));
+  el.style.left = `${Math.round(x)}px`;
+  el.style.top = `${Math.round(y)}px`;
+  el.style.setProperty("--dir", `${Math.round((ang * 180) / Math.PI)}deg`);
+  $("tut-guide-name").textContent = t("tutTryCity", { city: t("tutCity", { id: best.id }) });
+  el.hidden = false;
+}
+let guideFrame = 0;
+if (TUTORIAL)
+  map.on("move", () => {
+    if (guideFrame) return;
+    guideFrame = requestAnimationFrame(() => {
+      guideFrame = 0;
+      syncTutGuide();
+    });
+  });
+
+/** Out of the tutorial, to today's real rings. */
+function endTutorial() {
+  markTutorialSeen();
+  const url = new URL(location.href);
+  for (const k of ["tutorial", "firstvisit", "practice", "day", "unlimited", "stage"]) url.searchParams.delete(k);
+  if (import.meta.env.DEV) url.searchParams.set("unlimited", "0");
+  location.href = url.toString();
+}
+if (TUTORIAL) {
+  document.body.classList.add("tutorial");
+  $("today-btn").hidden = true;
+  $("puzzle-num").hidden = false;
+  $("tut-skip").hidden = false;
+  setCoach("km");
+  map.on("dragend", () => {
+    if (coachStep === "drag") setCoach(ringTooSmall ? "zoom" : "place");
+  });
+}
+// skipping the tutorial: always there in the header, and asked first
+const skipDialog = $<HTMLDialogElement>("skip-dialog");
+$("tut-skip").addEventListener("click", () => skipDialog.showModal());
+$("skip-no").addEventListener("click", () => skipDialog.close());
+$("skip-yes").addEventListener("click", endTutorial);
+$("tut-shade").addEventListener("click", nextIntro);
+$("tut-play").addEventListener("click", endTutorial);
+$("tut-again").addEventListener("click", () => {
+  markTutorialSeen();
+  goPractice(true);
+});
+/**
+ * The tutorial counts as seen (How to play too) once it's over, not when it
+ * starts: leave halfway and the next visit starts it again.
+ */
+function markTutorialSeen() {
+  try {
+    localStorage.setItem(SEEN_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+}
+$("replay-tut").addEventListener("click", () => {
+  const url = new URL(location.href);
+  for (const k of ["practice", "day", "unlimited", "stage", "firstvisit"]) url.searchParams.delete(k);
+  url.searchParams.set("tutorial", "");
+  location.href = url.toString();
+});
+
+// ---- settings: text size ----
+const settingsDialog = $<HTMLDialogElement>("settings-dialog");
+const TS_KEY = "mapringer:text-size";
+function syncTextSizes() {
+  const now = textScale();
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-ts]")) b.setAttribute("aria-checked", String(Number(b.dataset.ts) === now));
+}
+function applyTextSize(scale: number) {
+  document.documentElement.style.setProperty("--ts", String(scale));
+  document.documentElement.classList.toggle("big-text", scale > 1.05);
+  try {
+    if (scale === 1) localStorage.removeItem(TS_KEY);
+    else localStorage.setItem(TS_KEY, String(scale));
+  } catch {
+    /* storage unavailable: just this visit */
+  }
+  syncTextSizes();
+  dispatchEvent(new Event("resize")); // (everything that measures the panels does it again)
+}
+$("settings-btn").addEventListener("click", () => {
+  syncTextSizes();
+  settingsDialog.showModal();
+});
+$("settings-close").addEventListener("click", () => settingsDialog.close());
+document.documentElement.classList.toggle("big-text", textScale() > 1.05);
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-ts]")) b.addEventListener("click", () => applyTextSize(Number(b.dataset.ts)));
+if (import.meta.env.DEV) {
+  $("dev-tools").hidden = false;
+  $("dev-first-visit").addEventListener("click", () => {
+    const url = new URL(location.href);
+    for (const k of ["practice", "day", "unlimited", "stage", "tutorial"]) url.searchParams.delete(k);
+    url.searchParams.set("firstvisit", "");
+    location.href = url.toString();
+  });
 }
 
 // ---- the day's map: picked once, at the start of the day ----

@@ -62,6 +62,7 @@
   .se-brow { height: 60px; }
   .hint { color: var(--muted); padding: 0 16px 12px; text-align: center; }
   .bar.views { border-top: 0; padding-top: 0; }
+  [hidden] { display: none !important; }
   .views button.on { border-color: var(--accent); color: var(--accent); }
   .views .status-line { color: var(--muted); }
   .views select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px;
@@ -83,6 +84,10 @@
     <input type="text" id="path" value="/" spellcheck="false" title="e.g. /?day=12 or /?unlimited=0">
     <button id="reload">Reload</button>
   </div>
+  <!-- a tap, typing or a map move in one screen happens in the others too -->
+  <div class="group"><label class="chip" title="Clicks, typing and map moves in one screen are copied to the others"><input type="checkbox" id="mirror" checked> Mirror screens</label></div>
+  <!-- hide the Views row (and the tip line) for bigger screens -->
+  <div class="group"><button id="views-toggle" aria-expanded="true">Hide views ▴</button></div>
   <div class="group"><span>Zoom</span>
     <label class="chip"><input type="radio" name="zoom" value="fit" checked> Fit</label>
     <label class="chip"><input type="radio" name="zoom" value="1"> 100%</label>
@@ -100,7 +105,7 @@
   <span class="status-line" id="view-status"></span>
 </div>
 <div class="stage" id="stage"></div>
-<div class="hint">Mouse drag = one-finger pan; scroll = zoom. Notch and home-bar spacing is applied through the app's --safe-top / --safe-bottom variables. For real touch, pinch and Safari behaviour, open the LAN URL on your iPhone.</div>
+<div class="hint" id="hint-line">Mouse drag = one-finger pan; scroll = zoom. Notch and home-bar spacing is applied through the app's --safe-top / --safe-bottom variables. For real touch, pinch and Safari behaviour, open the LAN URL on your iPhone.</div>
 
 <script type="module" src="./preview-views.js"></script>
 <script>
@@ -192,6 +197,7 @@ function render(view = null) {
       const holder = document.createElement("div");
       holder.style.width = W * scale + "px";
       holder.style.height = H * scale + "px";
+      Object.assign(holder.dataset, { w: W, h: H, kind: "desktop", name: `${d.name} · ${d.w}×${d.h}` });
       const scaler = document.createElement("div");
       scaler.className = "scaler";
       scaler.style.transform = `scale(${scale})`;
@@ -208,6 +214,7 @@ function render(view = null) {
       holder.append(scaler);
       wrap.append(holder);
       stage.append(wrap);
+      iframe.addEventListener("load", () => hookMirror(iframe));
       frames.push({ iframe, top: 0, bottom: 0 });
       continue;
     }
@@ -221,6 +228,7 @@ function render(view = null) {
     const holder = document.createElement("div");
     holder.style.width = phoneW * scale + "px";
     holder.style.height = phoneH * scale + "px";
+    Object.assign(holder.dataset, { w: phoneW, h: phoneH, kind: "phone" });
     const scaler = document.createElement("div");
     scaler.className = "scaler";
     scaler.style.transform = `scale(${scale})`;
@@ -264,6 +272,7 @@ function render(view = null) {
 
     // on every load, not just the first: the game reloads itself (language switch, leaving practice)
     iframe.addEventListener("load", () => injectSafeArea(iframe, safeTop, safeBottom));
+    iframe.addEventListener("load", () => hookMirror(iframe));
     frames.push({ iframe, top: safeTop, bottom: safeBottom });
 
     phone.append(screen);
@@ -301,10 +310,111 @@ async function loadFrames(view) {
 }
 window.previewRender = render;
 
-document.querySelector(".bar").addEventListener("change", e => { if (e.target.id !== "path") render(); });
+/** Fit the screens to the stage again (same sums as render), without reloading them. */
+function refit() {
+  const stage = document.getElementById("stage");
+  const holders = [...stage.querySelectorAll("[data-kind]")];
+  const fit = opt("zoom") === "fit";
+  const avail = stage.clientHeight - 40 - 24;
+  const phonesW = holders.filter(h => h.dataset.kind === "phone").reduce((n, h) => n + +h.dataset.w * Math.min(1, avail / +h.dataset.h) + 32, 0);
+  for (const h of holders) {
+    const W = +h.dataset.w, H = +h.dataset.h;
+    const scale = !fit ? 1 : h.dataset.kind === "desktop" ? Math.max(0.2, Math.min(1, avail / H, (stage.clientWidth - 40 - phonesW) / W)) : Math.min(1, avail / H);
+    h.style.width = W * scale + "px";
+    h.style.height = H * scale + "px";
+    h.firstElementChild.style.transform = `scale(${scale})`;
+    if (h.dataset.kind === "desktop") h.previousElementSibling.textContent = `${h.dataset.name} · ${Math.round(scale * 100)}%`;
+  }
+}
+
+// collapse the Views row (and the tip line under the screens): more room for the screens
+const viewsToggle = document.getElementById("views-toggle");
+function setViewsShown(on) {
+  document.querySelector(".bar.views").hidden = !on;
+  document.getElementById("hint-line").hidden = !on;
+  viewsToggle.textContent = on ? "Hide views ▴" : "Show views ▾";
+  viewsToggle.setAttribute("aria-expanded", String(on));
+  store.set("viewsShown", on);
+}
+setViewsShown(store.get("viewsShown", true));
+viewsToggle.addEventListener("click", () => {
+  setViewsShown(viewsToggle.getAttribute("aria-expanded") !== "true");
+  // re-fit the screens to the new space without reloading them
+  clearTimeout(t); t = setTimeout(refit, 0);
+});
+
+/*
+ * Mirror screens: a real click (or typing) in one frame is replayed on the same
+ * element in every other frame, found by id, a data-* attribute, or its path
+ * from the nearest ancestor with an id. Replayed clicks aren't "trusted", so
+ * they're never copied back. Dragging or zooming the map moves the other
+ * maps to the same place, live (only moves the player makes: the game's own
+ * camera flights run in each frame by themselves).
+ */
+const mirrorEl = document.getElementById("mirror");
+mirrorEl.checked = store.get("mirror", true);
+mirrorEl.addEventListener("change", () => store.set("mirror", mirrorEl.checked));
+const others = (iframe) => frames.map((f) => f.iframe).filter((f) => f !== iframe && f.contentDocument);
+
+function selectorFor(el) {
+  const parts = [];
+  for (let node = el; node && node.nodeType === 1 && node !== node.ownerDocument.body; node = node.parentElement) {
+    if (node.id) { parts.unshift(`#${CSS.escape(node.id)}`); return parts.join(" > "); }
+    const data = [...node.attributes].find((a) => /^data-(map|ts|step|view)$/.test(a.name));
+    if (data && node.ownerDocument.querySelectorAll(`[${data.name}="${CSS.escape(data.value)}"]`).length === 1) {
+      parts.unshift(`[${data.name}="${CSS.escape(data.value)}"]`);
+      return parts.join(" > ");
+    }
+    const i = [...node.parentElement.children].indexOf(node) + 1;
+    parts.unshift(`${node.tagName.toLowerCase()}:nth-child(${i})`);
+  }
+  return parts.length ? "body > " + parts.join(" > ") : null;
+}
+
+function hookMirror(iframe) {
+  const doc = iframe.contentDocument;
+  if (!doc) return;
+  doc.addEventListener("click", (e) => {
+    if (!e.isTrusted || !mirrorEl.checked) return;
+    const target = e.target.closest?.("button, a, label, input, summary, [role=tab], [role=radio], .result-summary, .streak-line") ?? e.target;
+    if (target.closest?.("#map")) return; // (map moves are mirrored by camera below)
+    const sel = selectorFor(target);
+    if (!sel) return;
+    for (const f of others(iframe)) f.contentDocument.querySelector(sel)?.click();
+  }, true);
+  doc.addEventListener("input", (e) => {
+    if (!e.isTrusted || !mirrorEl.checked || !("value" in e.target)) return;
+    const sel = selectorFor(e.target);
+    for (const f of others(iframe)) {
+      const el = sel && f.contentDocument.querySelector(sel);
+      if (!el) continue;
+      el.value = e.target.value;
+      el.dispatchEvent(new f.contentWindow.Event("input", { bubbles: true }));
+    }
+  }, true);
+  // the map shows up a moment after the page (main.ts sets window.__map on the dev server)
+  let tries = 0;
+  const waitMap = () => {
+    const map = iframe.contentWindow?.__map;
+    if (!map) { if (++tries < 100) setTimeout(waitMap, 100); return; }
+    map.on("move", (e) => {
+      if (!e.originalEvent || !mirrorEl.checked) return;
+      const camera = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+      for (const f of others(iframe)) f.contentWindow.__map?.jumpTo(camera);
+    });
+    // the game moves on to its next tip when the player drags: let the others know too
+    map.on("dragend", (e) => {
+      if (!e.originalEvent || !mirrorEl.checked) return;
+      for (const f of others(iframe)) f.contentWindow.__map?.fire("dragend");
+    });
+  };
+  waitMap();
+}
+
+document.querySelector(".bar").addEventListener("change", e => { if (e.target.id !== "path" && e.target.id !== "mirror") render(); });
 document.getElementById("reload").addEventListener("click", () => render());
 pathEl.addEventListener("keydown", e => { if (e.key === "Enter") render(); });
-let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(render, 150); });
+let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(refit, 150); });
 setInterval(() => document.querySelectorAll(".status > span:first-child").forEach(s => s.textContent = clock()), 30000);
 render();
 </script>

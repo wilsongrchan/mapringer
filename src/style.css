@@ -12,6 +12,8 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --header-h: 52px;
+  /* the player's text size (Settings): every font size is multiplied by it */
+  --ts: 1;
   color-scheme: light;
 }
 
@@ -43,6 +45,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: calc(16px * var(--ts));
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -112,7 +115,7 @@ a {
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  font-size: 18px;
+  font-size: calc(18px * var(--ts));
 }
 
 .brand svg {
@@ -126,7 +129,7 @@ a {
 .brand .num {
   color: var(--muted);
   font-weight: 500;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
 }
 
 .icon-btn {
@@ -144,20 +147,20 @@ a {
   top: calc(var(--safe-top) + var(--header-h) + 12px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, calc(100% - 32px));
+  width: min(calc(440px * var(--ts)), calc(100% - 32px));
   padding: 12px 16px;
   text-align: center;
 }
 
 .label {
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
 }
 
 .challenge-line {
-  font-size: 19px;
+  font-size: calc(19px * var(--ts));
   flex: 1;
   min-width: 0;
   text-align: left;
@@ -179,12 +182,12 @@ a {
   border-right: 1px solid var(--border);
   line-height: 1;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   font-weight: 600;
 }
 
 .ring-no strong {
-  font-size: 28px;
+  font-size: calc(28px * var(--ts));
   font-weight: 800;
   color: var(--fg);
   letter-spacing: -0.02em;
@@ -218,7 +221,7 @@ a {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(var(--safe-bottom) + 16px);
-  width: min(440px, calc(100% - 32px));
+  width: min(calc(440px * var(--ts)), calc(100% - 32px));
 }
 
 .play {
@@ -230,14 +233,14 @@ a {
 
 .play .hint {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   color: var(--muted);
   text-align: center;
 }
 
 .play .primary {
   width: 100%;
-  font-size: 17px;
+  font-size: calc(17px * var(--ts));
   padding: 14px;
 }
 
@@ -260,7 +263,7 @@ a {
 }
 
 .big {
-  font-size: 21px;
+  font-size: calc(21px * var(--ts));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -281,7 +284,7 @@ a {
 
 .score-row {
   margin-top: 12px;
-  font-size: 20px;
+  font-size: calc(20px * var(--ts));
 }
 
 .verdict-row {
@@ -323,7 +326,7 @@ a {
 .verdict {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   line-height: 1.35;
 }
 
@@ -338,7 +341,7 @@ a {
 }
 
 .next {
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
   text-align: right;
 }
@@ -352,7 +355,7 @@ a {
 
 /* ---- dialogs ---- */
 dialog {
-  width: min(400px, calc(100% - 32px));
+  width: min(calc(400px * var(--ts)), calc(100% - 32px));
   padding: 20px;
 }
 
@@ -362,7 +365,7 @@ dialog::backdrop {
 
 dialog h2 {
   margin: 0 0 8px;
-  font-size: 20px;
+  font-size: calc(20px * var(--ts));
 }
 
 dialog ol {
@@ -371,7 +374,7 @@ dialog ol {
 }
 
 .small {
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
   line-height: 1.5;
 }
@@ -393,7 +396,7 @@ dialog ol {
   color: var(--bg);
   padding: 10px 16px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 /* keep MapLibre's attribution clear of the bottom card */
@@ -405,7 +408,7 @@ dialog ol {
 /* ---- answer + test mode ---- */
 .answer-line {
   margin: -4px 0 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   line-height: 1.4;
   padding-left: 18px;
   position: relative;
@@ -507,7 +510,7 @@ dialog ol {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   font-weight: 700;
   color: var(--muted);
 }
@@ -533,7 +536,7 @@ dialog ol {
 /* always one line: main.ts fitCaption shrinks the font to fit */
 .gauge-caption {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
@@ -554,7 +557,7 @@ dialog ol {
   border: none;
   padding: 8px 4px;
   border-radius: 9px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   font-weight: 600;
   color: var(--muted);
 }
@@ -572,13 +575,13 @@ dialog ol {
 
 .difficulty-info {
   margin: -4px 0 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   color: var(--muted);
   text-align: center;
 }
 
 .points {
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
   color: var(--muted);
 }
 
@@ -589,17 +592,17 @@ dialog ol {
 
 /* the points as big as the emoji beside them */
 .points strong {
-  font-size: 26px;
+  font-size: calc(26px * var(--ts));
   line-height: 1;
 }
 
 .score .bar {
-  font-size: 24px;
+  font-size: calc(24px * var(--ts));
 }
 
 .place {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
   margin-top: 2px;
 }
@@ -644,7 +647,7 @@ dialog ol {
   .showing-result .bottom {
     left: 16px;
     transform: none;
-    width: 380px;
+    width: calc(380px * var(--ts));
   }
 
   .showing-result .challenge {
@@ -719,7 +722,7 @@ dialog ol {
   top: 0;
   left: 0;
   right: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
   line-height: 1.4;
   padding-bottom: 2px;
   white-space: nowrap;
@@ -784,15 +787,15 @@ dialog ol {
 /* result numbers: smaller on phones, and smaller still for very long numbers */
 @media (max-width: 799px) {
   .big {
-    font-size: 18px;
+    font-size: calc(18px * var(--ts));
   }
 
   .big.long {
-    font-size: 16px;
+    font-size: calc(16px * var(--ts));
   }
 
   .big.very-long {
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
   }
 }
 
@@ -836,7 +839,7 @@ dialog:modal {
   border-radius: 10px;
   background: var(--card);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   white-space: nowrap;
 }
 
@@ -851,7 +854,7 @@ dialog:modal {
   bottom: 8px;
   display: flex;
   justify-content: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
 }
 
 .demo-btn,
@@ -877,7 +880,7 @@ dialog:modal {
   border-radius: 50%;
   color: var(--accent);
   text-shadow: 0 0 3px rgba(255, 138, 80, 0.75), 0 0 7px rgba(228, 87, 46, 0.55);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--ts));
   font-weight: 800;
   box-shadow: 0 0 10px rgba(228, 87, 46, 0.55);
   transition: transform 0.15s, opacity 0.2s, box-shadow 0.15s;
@@ -912,7 +915,7 @@ dialog:modal {
   margin: 0 0 8px;
   padding-left: 20px;
   line-height: 1.45;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
 }
 
 .demo-steps li {
@@ -936,7 +939,7 @@ dialog:modal {
 /* credits: one line until opened */
 .credits {
   margin-top: 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
 }
 
@@ -1074,7 +1077,7 @@ dialog:modal {
 }
 
 .lang-btn {
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 /* ---- the quest: part of the challenge, an invitation rather than small print ---- */
@@ -1089,7 +1092,7 @@ dialog:modal {
 
 .quest-head {
   display: block;
-  font-size: 11px;
+  font-size: calc(11px * var(--ts));
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1140,7 +1143,7 @@ dialog:modal {
 /* what to do: the big line */
 .quest-do {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px * var(--ts));
   font-weight: 650;
   line-height: 1.3;
   color: var(--fg);
@@ -1150,7 +1153,7 @@ dialog:modal {
 .quest-rule {
   display: block;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   color: var(--muted);
 }
 
@@ -1163,7 +1166,7 @@ dialog:modal {
 
 .quest-result {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   line-height: 1.45;
   color: var(--muted);
   white-space: nowrap;
@@ -1189,7 +1192,7 @@ dialog:modal {
 /* the quest's sample ring (gold on the map) */
 .quest-answer {
   margin: -4px 0 10px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: #a87a00; /* the quest gold, a shade darker so it reads on white */
   white-space: nowrap;
   overflow: hidden;
@@ -1235,7 +1238,7 @@ dialog:modal {
   }
 
   .brand {
-    font-size: 16px;
+    font-size: calc(16px * var(--ts));
     gap: 6px;
   }
 
@@ -1245,13 +1248,13 @@ dialog:modal {
   }
 
   .brand .num {
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .icon-btn {
     width: 32px;
     height: 32px;
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
   }
 
   .challenge {
@@ -1261,7 +1264,7 @@ dialog:modal {
   }
 
   .quest-do {
-    font-size: 15px;
+    font-size: calc(15px * var(--ts));
   }
 
   .ring-no {
@@ -1269,7 +1272,7 @@ dialog:modal {
   }
 
   .ring-no strong {
-    font-size: 24px;
+    font-size: calc(24px * var(--ts));
   }
 
   .challenge-head {
@@ -1293,7 +1296,7 @@ dialog:modal {
 
   .difficulty button {
     padding: 6px 4px;
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .difficulty-info {
@@ -1301,11 +1304,11 @@ dialog:modal {
   }
 
   .play .hint {
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .play .primary {
-    font-size: 16px;
+    font-size: calc(16px * var(--ts));
     padding: 12px;
   }
 
@@ -1332,16 +1335,16 @@ dialog:modal {
 
 /* ---- confirm dialog (switching to an easier map) ---- */
 dialog.confirm {
-  width: min(340px, calc(100% - 32px));
+  width: min(calc(340px * var(--ts)), calc(100% - 32px));
 }
 
 dialog.confirm h2 {
-  font-size: 18px;
+  font-size: calc(18px * var(--ts));
 }
 
 dialog.confirm .small {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 dialog.confirm .dialog-actions button {
@@ -1353,7 +1356,7 @@ dialog.confirm .dialog-actions button {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   color: var(--muted);
   cursor: pointer;
 }
@@ -1378,7 +1381,7 @@ dialog.confirm .dialog-actions button {
   }
 
   .result .label {
-    font-size: 11px;
+    font-size: calc(11px * var(--ts));
   }
 
   .result {
@@ -1386,24 +1389,24 @@ dialog.confirm .dialog-actions button {
   }
 
   .big {
-    font-size: 16px;
+    font-size: calc(16px * var(--ts));
   }
 
   .big.long {
-    font-size: 15px;
+    font-size: calc(15px * var(--ts));
   }
 
   .big.very-long {
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .place {
-    font-size: 12px;
+    font-size: calc(12px * var(--ts));
   }
 
   .score-row {
     margin-top: 10px;
-    font-size: 17px;
+    font-size: calc(17px * var(--ts));
   }
 
 
@@ -1414,27 +1417,27 @@ dialog.confirm .dialog-actions button {
 
   .cta .primary {
     padding: 9px 8px;
-    font-size: 15px;
+    font-size: calc(15px * var(--ts));
   }
 
   .points {
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .points strong {
-    font-size: 24px;
+    font-size: calc(24px * var(--ts));
   }
 
   .score .bar {
-    font-size: 22px;
+    font-size: calc(22px * var(--ts));
   }
 
   .gauge-caption {
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
   }
 
   .verdict {
-    font-size: 13px;
+    font-size: calc(13px * var(--ts));
   }
 
   .result-toggle {
@@ -1444,7 +1447,7 @@ dialog.confirm .dialog-actions button {
 
   .answer-line,
   .quest-result {
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--ts));
   }
 
   .answer-line {
@@ -1457,11 +1460,11 @@ dialog.confirm .dialog-actions button {
 
   .actions button {
     padding: 10px 8px;
-    font-size: 14px;
+    font-size: calc(14px * var(--ts));
   }
 
   .next {
-    font-size: 12px;
+    font-size: calc(12px * var(--ts));
   }
 }
 
@@ -1488,7 +1491,7 @@ dialog.confirm .dialog-actions button {
 
 .map-shots figcaption {
   margin-top: 3px;
-  font-size: 12px;
+  font-size: calc(12px * var(--ts));
   text-align: center;
   color: var(--muted);
 }
@@ -1576,7 +1579,7 @@ dialog.confirm .dialog-actions button {
   border: none;
   border-radius: 999px;
   background: var(--border);
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
   line-height: 1;
 }
 
@@ -1606,7 +1609,7 @@ dialog.card {
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 .day-rows li {
@@ -1628,14 +1631,14 @@ dialog.card {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
 }
 
 .day-total strong {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- lock in: a glowing orange ring, bottom right ---- */
+/* ---- lock in: a solid orange button (not ring-shaped, so it can't be mistaken for the game's ring), bottom right ---- */
 .lock-wrap {
   display: flex;
   flex-direction: column;
@@ -1655,14 +1658,14 @@ dialog.card {
   height: var(--size);
   padding: 0;
   border-radius: 50%;
-  border: 9px solid var(--accent);
-  /* hollow: the map shows through, but the whole disc is still the button */
-  background: transparent;
-  color: var(--accent);
-  /* the label glows orange, like the ring */
-  text-shadow: 0 0 4px rgba(255, 138, 80, 0.75), 0 0 10px rgba(228, 87, 46, 0.55);
+  /* (transparent until counting, when it becomes the spinner) */
+  border: 4px solid transparent;
+  /* a deeper orange than the accent: white text on it passes contrast (4.7:1) */
+  background: #cc4520;
+  background-clip: border-box; /* (the clear border shows the orange, not the map) */
+  color: #fff;
   font-weight: 800;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   letter-spacing: 0.02em;
   cursor: pointer;
   animation: lock-glow 3.2s ease-in-out infinite;
@@ -1681,14 +1684,14 @@ dialog.card {
 
 /* a soft orange halo that breathes */
 @keyframes lock-glow {
-  0%, 100% { box-shadow: 0 0 10px 1px rgba(228, 87, 46, 0.45), inset 0 0 8px rgba(228, 87, 46, 0.35); }
-  50% { box-shadow: 0 0 16px 3px rgba(228, 87, 46, 0.6), inset 0 0 10px rgba(228, 87, 46, 0.45); }
+  0%, 100% { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), 0 0 10px 1px rgba(228, 87, 46, 0.45); }
+  50% { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), 0 0 18px 4px rgba(228, 87, 46, 0.6); }
 }
 
 /* pressed: a bright flash, then the ring spins while it counts */
 .lock-ring.counting {
   animation: lock-flash 0.45s ease-out, lock-spin 1s linear 0.45s infinite;
-  border-color: var(--accent) var(--accent) rgba(228, 87, 46, 0.25) rgba(228, 87, 46, 0.25);
+  border-color: #fff #fff rgba(255, 255, 255, 0.3) rgba(255, 255, 255, 0.3);
   cursor: progress;
 }
 
@@ -1723,18 +1726,18 @@ dialog.card {
 
   .lock-ring {
     --size: 96px;
-    font-size: 15px;
+    font-size: calc(15px * var(--ts));
   }
 }
 
 /* ---- picking the day's map ---- */
 dialog.map-pick {
-  width: min(360px, calc(100% - 32px));
+  width: min(calc(360px * var(--ts)), calc(100% - 32px));
 }
 
 dialog.map-pick .small {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 .map-options {
@@ -1763,12 +1766,12 @@ dialog.map-pick .small {
 
 .map-options strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px * var(--ts));
 }
 
 .map-options button > span > span {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
   line-height: 1.35;
 }
@@ -1792,7 +1795,7 @@ dialog.map-pick .small {
   border: none;
   background: var(--accent);
   color: var(--accent-fg);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   font-weight: 700;
   white-space: nowrap;
 }
@@ -1805,7 +1808,7 @@ dialog.map-pick .small {
 
   .pill-btn {
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--ts));
   }
 }
 
@@ -1819,7 +1822,7 @@ dialog.map-pick .small {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   text-align: left;
   cursor: pointer;
 }
@@ -1827,7 +1830,7 @@ dialog.map-pick .small {
 /* ---- stats dialog ---- */
 dialog.stats h3 {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1850,13 +1853,13 @@ dialog.stats h3 {
 
 .stat-tile strong {
   display: block;
-  font-size: 20px;
+  font-size: calc(20px * var(--ts));
   font-variant-numeric: tabular-nums;
 }
 
 .stat-tile span {
   display: block;
-  font-size: 11px;
+  font-size: calc(11px * var(--ts));
   color: var(--muted);
   line-height: 1.2;
 }
@@ -1903,7 +1906,7 @@ dialog.stats h3 {
 }
 
 .stat-chart .tick {
-  font-size: 8px;
+  font-size: calc(8px * var(--ts));
   fill: var(--muted);
   text-anchor: end;
   font-variant-numeric: tabular-nums;
@@ -1918,7 +1921,7 @@ dialog.stats h3 {
 }
 
 .stat-chart .avg-label {
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--ts));
   font-weight: 700;
   fill: var(--fg);
   text-anchor: end;
@@ -1930,7 +1933,7 @@ dialog.stats h3 {
 
 .stat-caption {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1939,7 +1942,7 @@ dialog.stats h3 {
   display: grid;
   gap: 5px 10px;
   align-items: center;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
 }
 
 .grade-bars {
@@ -1971,7 +1974,7 @@ dialog.stats h3 {
 }
 
 .stat-empty {
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   color: var(--muted);
 }
 
@@ -1997,7 +2000,7 @@ dialog.stats .small {
   border: none;
   background: none;
   color: var(--accent);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -2022,7 +2025,7 @@ dialog.stats .small {
   gap: 10px;
   margin: 14px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
 }
 
 .or-line::before,
@@ -2039,13 +2042,13 @@ dialog.stats .small {
 }
 
 .signin-form label {
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   color: var(--muted);
 }
 
 .signin-form input {
   font: inherit;
-  font-size: 16px; /* (smaller makes iPhones zoom in on focus) */
+  font-size: calc(16px * var(--ts)); /* (smaller makes iPhones zoom in on focus) */
   padding: 11px 12px;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -2054,7 +2057,7 @@ dialog.stats .small {
 }
 
 #signin-code {
-  font-size: 22px;
+  font-size: calc(22px * var(--ts));
   letter-spacing: 0.3em;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -2068,7 +2071,7 @@ dialog.stats .small {
 .signin-error {
   margin: 10px 0 0;
   color: var(--accent);
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
 }
 
 /* ---- the challenge card collapses to its one line (main.ts setChallengeCollapsed) ---- */
@@ -2137,7 +2140,7 @@ dialog.stats .small {
   top: 50%;
   transform: translateY(-50%);
   color: #f5b700;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 /* ---- under the results: Other maps / Practice and the countdown (a finished day), or test-mode buttons ---- */
@@ -2160,14 +2163,14 @@ dialog.stats .small {
 .actions #new-btn {
   flex: 1 1 0;
   padding: 7px 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   border-radius: 10px;
 }
 
 /* the map picker's last line: playing as a guest (sign in) or signed in */
 .pick-account {
   margin: 14px 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
   line-height: 1.5;
   color: var(--muted);
   text-align: center;
@@ -2197,7 +2200,7 @@ dialog.stats .small {
 }
 
 /* picking the day's map: no ring yet (the challenge, the ring, its buttons) until there's a map */
-body.picking-map :is(.challenge, .ring-overlay, .crosshair, .lock-wrap) {
+body.picking-map :is(.challenge, .ring-overlay, .crosshair, .lock-wrap, .zoom-hint) {
   visibility: hidden;
 }
 
@@ -2358,7 +2361,7 @@ dialog.stats:focus {
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px * var(--ts));
 }
 
 /* buttons in the Friends tab press in while held */
@@ -2414,13 +2417,13 @@ dialog.stats:focus {
   align-items: baseline;
   gap: 4px 10px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   color: var(--muted);
 }
 
 .friends-code strong {
   color: var(--fg);
-  font-size: 19px;
+  font-size: calc(19px * var(--ts));
   letter-spacing: 0.14em;
   font-variant-numeric: tabular-nums;
 }
@@ -2481,7 +2484,7 @@ button.friend-open:hover .friend-name {
 
 button.friend-open .chev {
   color: var(--muted);
-  font-size: 18px;
+  font-size: calc(18px * var(--ts));
 }
 
 .friend-name {
@@ -2505,7 +2508,7 @@ button.friend-open .chev {
 .friend-acts button {
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--ts));
 }
 
 .friend-ring .friend-name {
@@ -2517,7 +2520,7 @@ button.friend-open .chev {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ts));
   color: var(--muted);
 }
 
@@ -2530,7 +2533,7 @@ button.friend-open .chev {
   align-items: flex-start;
   gap: 10px;
   margin-top: 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
   cursor: pointer;
 }
 
@@ -2545,7 +2548,7 @@ button.friend-open .chev {
 .friends-share small {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--ts));
   color: var(--muted);
 }
 
@@ -2559,17 +2562,897 @@ button.friend-open .chev {
 
 dialog.stats .friend-title {
   margin: 0;
-  font-size: 19px;
+  font-size: calc(19px * var(--ts));
   letter-spacing: 0;
   text-transform: none;
   color: var(--fg);
 }
 
 .friends-back {
-  font-size: 14px;
+  font-size: calc(14px * var(--ts));
 }
 
 .friends-remove {
   margin-top: 4px;
   color: #c0392b;
+}
+
+/* the ring is still too small to see: Lock in waits (main.ts syncZoomHint) */
+.lock-ring.need-zoom {
+  background: #4b5060;
+  color: rgba(255, 255, 255, 0.7);
+  animation: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  cursor: not-allowed;
+}
+
+.lock-ring.need-zoom:hover,
+.lock-ring.need-zoom:active {
+  transform: none;
+}
+
+/* "Zoom in to see your 20 km ring", just under the challenge */
+.zoom-hint {
+  position: fixed;
+  top: calc(var(--challenge-bottom, 120px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  margin: 0;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.85);
+  color: #fff;
+  font-size: calc(14px * var(--ts));
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.zoom-hint.nudge {
+  animation: hint-nudge 0.45s ease;
+}
+
+@keyframes hint-nudge {
+  0%, 100% { transform: translateX(-50%); }
+  20%, 60% { transform: translateX(calc(-50% - 7px)); }
+  40%, 80% { transform: translateX(calc(-50% + 7px)); }
+}
+
+/* zoom out: a solid dark disc too (an outline circle would look like a ring) */
+.globe-btn {
+  border: none;
+  background: rgba(15, 18, 24, 0.8);
+  filter: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* ---- the header is always dark, like the space round the globe (and the phone's status bar, theme-color) ---- */
+.topbar {
+  --card: rgba(15, 18, 24, 0.94);
+  --fg: #f2f3f5;
+  --muted: #9aa1ad;
+  --border: rgba(255, 255, 255, 0.12);
+  color: var(--fg);
+  color-scheme: dark;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
+}
+
+.topbar .icon-btn {
+  color: var(--fg);
+}
+
+/* tap targets: the header buttons look 32-36 px but take taps 44 px wide */
+.icon-btn {
+  position: relative;
+}
+
+.icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+/* the map credits' ⓘ: smaller and quieter (it's easy to hit by accident) */
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+  opacity: 0.55;
+  transform: scale(0.8);
+  transform-origin: bottom left;
+}
+
+/* ---- reduced motion: no breathing glow, spinning or shaking ---- */
+@media (prefers-reduced-motion: reduce) {
+  .lock-ring,
+  .lock-ring.counting,
+  .zoom-hint.nudge {
+    animation: none;
+  }
+
+  .lock-ring.counting {
+    opacity: 0.8;
+  }
+
+  #ring-spin,
+  #ring-trace {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* the trace appears whole instead of drawing round; no comet while counting */
+  .ring-overlay.tracing .ring-trace {
+    stroke-dashoffset: 0;
+  }
+
+  .ring-overlay.waiting .ring-spin {
+    opacity: 0;
+  }
+}
+
+/* the picker's title takes focus on open (so no map looks pre-picked): no ring on it */
+#pick-title:focus {
+  outline: none;
+}
+
+/* ---- wide screens: room to spread out ---- */
+/* the map picker's cards answer the mouse */
+@media (hover: hover) {
+  .map-options button {
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+  }
+
+  .map-options button:hover {
+    border-color: var(--accent);
+    background-color: color-mix(in srgb, var(--accent) 8%, var(--card));
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+}
+
+.map-options button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (min-width: 800px) {
+  /* in the narrow results column, the challenge on two lines: how many
+     people, then how big a ring (while placing, it stays one line) */
+  .showing-result .challenge-line .cl-2 {
+    display: block;
+  }
+
+  .showing-result .challenge-line {
+    line-height: 1.3;
+  }
+
+  /* narrow, tall panels so they cover less of the map: the challenge on two
+     lines, then the results in one column, each ring a row of its own
+     ("YOUR RING   4,925,156", its place under it) */
+  .showing-result .challenge,
+  .showing-result .bottom {
+    width: min(calc(264px * var(--ts)), calc(100% - 32px));
+  }
+
+  .result-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .result-grid > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+  }
+
+  .result-grid .big {
+    text-align: right;
+  }
+
+  .result-grid .place {
+    grid-column: 1 / -1;
+    margin-top: 1px;
+  }
+
+  /* the bar, then the score; how far off, then the button */
+  .score-row,
+  .verdict-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+
+  .score {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- settings (gear in the header): text size ---- */
+/* a soft eight-lobed gear with a ring in the middle */
+#settings-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.settings-label {
+  margin: 12px 0 8px;
+  font-size: calc(13px * var(--ts));
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.text-sizes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* (the "A"s keep their own fixed sizes, so you can see what each one is) */
+.text-sizes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 64px;
+  padding: 8px 4px;
+}
+
+.text-sizes button span {
+  font-weight: 700;
+  line-height: 1;
+}
+
+.text-sizes button small {
+  font-size: calc(12px * var(--ts));
+  color: var(--muted);
+}
+
+.text-sizes button[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .text-sizes button:hover {
+    border-color: var(--accent);
+  }
+}
+
+.ts-sample {
+  margin: 10px 0 0;
+}
+
+.dev-only {
+  margin-top: 16px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.dev-only button {
+  width: 100%;
+}
+
+.replay-tut {
+  width: 100%;
+  margin: 4px 0 12px;
+  font-weight: 600;
+}
+
+/* ---- the tutorial ring ---- */
+body.coaching .zoom-hint,
+body.tut-intro-on .zoom-hint {
+  display: none;
+}
+
+/* the intro: everything dimmed but the challenge, which is lit up */
+.tut-shade {
+  position: fixed;
+  /* (below the header: its buttons, Skip tutorial among them, stay usable) */
+  inset: calc(var(--safe-top) + var(--header-h)) 0 0;
+  z-index: 40;
+  background: rgba(4, 6, 10, 0.72);
+}
+
+body.tut-intro-on .challenge {
+  z-index: 41;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 32px rgba(228, 87, 46, 0.45);
+}
+
+/* the tutorial's second ring: the quest box lit up */
+body[data-tut="quest"] .challenge .quest {
+  box-shadow: 0 0 0 3px rgba(245, 183, 0, 0.45);
+  animation: tut-quest-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes tut-quest-glow {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(245, 183, 0, 0.35); }
+  50% { box-shadow: 0 0 0 7px rgba(245, 183, 0, 0.5); }
+}
+
+body[data-tut="quest"] .challenge-line {
+  opacity: 0.55;
+}
+
+/* the part being explained: first the ring's size, then the target */
+body[data-tut="km"] .challenge-line .c-km,
+body[data-tut="pop"] .challenge-line .c-pop {
+  border-radius: 6px;
+  background: rgba(228, 87, 46, 0.22);
+  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
+  animation: tut-glow 1.6s ease-in-out infinite;
+}
+
+body.tut-intro-on .challenge-line strong:not(.c-km):not(.c-pop),
+body[data-tut="km"] .challenge-line .c-pop,
+body[data-tut="pop"] .challenge-line .c-km {
+  opacity: 0.55;
+}
+
+@keyframes tut-glow {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22); }
+  50% { box-shadow: 0 0 0 6px rgba(228, 87, 46, 0.32); }
+}
+
+/* the intro's label, under the challenge card, its arrow pointing up at the lit-up word */
+.tut-note {
+  --arrow-x: 50%;
+  position: fixed;
+  top: calc(var(--challenge-bottom, 120px) + 14px);
+  transform: translateX(-50%);
+  z-index: 41;
+  margin: 0;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: calc(15px * var(--ts));
+  font-weight: 700;
+  /* (a longer note wraps, centred) */
+  width: max-content;
+  max-width: min(calc(340px * var(--ts)), calc(100vw - 32px));
+  box-sizing: border-box;
+  text-align: center;
+  line-height: 1.35;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  animation: tut-note-in 0.3s ease-out;
+}
+
+/* (a note that has to stay on one line: the whole width, its text shrunk to fit) */
+.tut-note.one-line {
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tut-note.nudge {
+  animation: tut-note-shake 0.45s ease;
+}
+
+@keyframes tut-note-shake {
+  0%, 100% { transform: translateX(-50%); }
+  20%, 60% { transform: translateX(calc(-50% - 7px)); }
+  40%, 80% { transform: translateX(calc(-50% + 7px)); }
+}
+
+.tut-note.no-arrow::before {
+  display: none;
+}
+
+/* the tutorial's guide: an arrow beside the ring, pointing to the nearest city that fits it */
+.tut-guide {
+  position: fixed;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: #fff;
+  font-size: calc(13px * var(--ts));
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.tut-guide[hidden] {
+  display: none;
+}
+
+.tut-guide svg {
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--dir, 0deg));
+  animation: tut-guide-nudge 1.4s ease-in-out infinite;
+}
+
+.tut-guide span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.7);
+}
+
+@keyframes tut-guide-nudge {
+  0%, 100% { translate: 0 0; }
+  50% { translate: calc(cos(var(--dir, 0deg)) * 5px) calc(sin(var(--dir, 0deg)) * 5px); }
+}
+
+.tut-note::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: var(--arrow-x);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+
+@keyframes tut-note-in {
+  from { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+/* the tutorial's way out: at the bottom of the screen, always there (above the dimmed intro too);
+   phones: bottom centre (Lock in is bottom right); wide screens: bottom right (Lock in is in the middle) */
+.tut-skip {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 26px);
+  transform: translateX(-50%);
+  z-index: 42;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.75);
+  color: #e6e8ec;
+  font-size: calc(13px * var(--ts));
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+@media (min-width: 800px) {
+  .tut-skip {
+    left: auto;
+    right: 16px;
+    bottom: calc(var(--safe-bottom) + 16px);
+    transform: none;
+  }
+}
+
+/* phones: the results sheet fills the bottom (its end card has the ways out) */
+@media (max-width: 799px) {
+  .showing-result .tut-skip {
+    display: none;
+  }
+}
+
+.tut-skip[hidden] {
+  display: none;
+}
+
+.skip-dialog {
+  width: min(calc(320px * var(--ts)), calc(100% - 32px));
+}
+
+.tut-shade {
+  cursor: pointer;
+}
+
+/* the gestures: a hand on the globe itself, with a short caption */
+.tut-hint {
+  position: fixed;
+  z-index: 6; /* (above the Lock in button, which it taps) */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  /* see-through, and only now and then: in for one gesture, then gone for a few seconds */
+  opacity: 0;
+  animation: tut-now-and-then 5s ease-in-out infinite;
+}
+
+@keyframes tut-now-and-then {
+  0%, 62%, 100% { opacity: 0; }
+  8%, 48% { opacity: 0.85; }
+}
+
+.tut-hint[hidden] {
+  display: none;
+}
+
+/* the last step: the hand on Lock in, its caption to the left */
+.tut-hint[data-step="place"] {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  transform: none;
+}
+
+.tut-caption {
+  max-width: min(260px, calc(100vw - 140px));
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 18, 24, 0.55);
+  color: #fff;
+  font-size: calc(14px * var(--ts));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.tut-icon {
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
+.tut-icon > * {
+  display: none;
+}
+
+.tut-hand {
+  width: 48px;
+  height: 48px;
+}
+
+.tut-hand path {
+  fill: #fff;
+  stroke: #16181d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* drag: the hand slides side to side */
+.tut-hint[data-step="drag"] .tut-hand {
+  display: block;
+  animation: tut-drag 5s ease-in-out infinite;
+}
+
+/* zoom with a mouse: the wheel turns */
+.tut-hint[data-step="zoom"][data-input="mouse"] .tut-mouse {
+  display: block;
+  width: 32px;
+  height: 48px;
+  margin: 0 auto;
+  fill: rgba(15, 18, 24, 0.6);
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.tut-mouse .wheel {
+  animation: tut-wheel 1.1s ease-in-out infinite;
+}
+
+/* zoom on a phone: two fingertips spread apart */
+.tut-hint[data-step="zoom"][data-input="touch"] .tut-pinch {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+
+/* two fingertips, together at the middle, then apart along a diagonal */
+.tut-pinch i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.3), 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.tut-pinch i:first-child {
+  animation: tut-pinch-a 5s ease-in-out infinite;
+}
+
+.tut-pinch i:last-child {
+  animation: tut-pinch-b 5s ease-in-out infinite;
+}
+
+/* lock in: the hand taps the button */
+.tut-hint[data-step="place"] .tut-hand {
+  display: block;
+  animation: tut-tap 1.4s ease-in-out infinite;
+}
+
+.tut-hint.nudge .tut-caption {
+  animation: hint-nudge-plain 0.45s ease;
+}
+
+/* (one slide per showing: the same 5 s cycle as the fade) */
+@keyframes tut-drag {
+  0%, 8% { transform: translateX(-34px) rotate(-6deg); }
+  28% { transform: translateX(34px) rotate(6deg); }
+  48%, 100% { transform: translateX(-34px) rotate(-6deg); }
+}
+
+@keyframes tut-wheel {
+  0% { transform: translateY(-2px); opacity: 1; }
+  70% { transform: translateY(7px); opacity: 0; }
+  100% { transform: translateY(-2px); opacity: 0; }
+}
+
+/* (one spread per showing: the same 5 s cycle as the fade) */
+/* together, then apart, once per showing (the same 5 s cycle as the fade) */
+@keyframes tut-pinch-a {
+  0%, 10% { transform: translate(-4px, 4px); }
+  32%, 44% { transform: translate(-20px, 20px); }
+  56%, 100% { transform: translate(-4px, 4px); }
+}
+
+@keyframes tut-pinch-b {
+  0%, 10% { transform: translate(4px, -4px); }
+  32%, 44% { transform: translate(20px, -20px); }
+  56%, 100% { transform: translate(4px, -4px); }
+}
+
+@keyframes tut-tap {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(6px) scale(0.92); }
+}
+
+@keyframes hint-nudge-plain {
+  0%, 100% { transform: none; }
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+body.picking-map .tut-hint {
+  visibility: hidden;
+}
+
+/* the tutorial ring's end, in the results */
+.tut-end {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+
+.tut-end[hidden] {
+  display: none;
+}
+
+.tut-end strong {
+  font-size: calc(20px * var(--ts));
+}
+
+.tut-end p {
+  margin: 0;
+}
+
+.tut-end .primary {
+  width: 100%;
+  font-size: calc(17px * var(--ts));
+}
+
+.tut-end .link-btn {
+  padding: 6px;
+  font-size: calc(14px * var(--ts));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-guide svg {
+    animation: none;
+  }
+
+  .tut-hint {
+    animation: none;
+    opacity: 0.85;
+  }
+
+  .tut-icon *,
+  .tut-hint.nudge .tut-caption,
+  .challenge-line strong {
+    animation: none !important;
+  }
+}
+
+/* large text on a phone: the challenge on two lines too, instead of shrinking it back down */
+.big-text .challenge-line .cl-2 {
+  display: block;
+}
+
+.big-text .challenge-line {
+  line-height: 1.3;
+}
+
+/* ---- wide screens, results column: fits without scrolling, and lines up with the challenge ---- */
+@media (min-width: 800px) {
+  /* if it ever has to scroll, the card itself scrolls (inside its own rounded
+     corners), so it stays exactly as wide as the challenge card above it */
+  .showing-result .bottom {
+    overflow: visible;
+    max-height: none;
+  }
+
+  .showing-result .result {
+    max-height: calc(100vh - var(--challenge-bottom, 156px) - 28px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    box-sizing: border-box;
+  }
+
+  /* after lock-in the quest's done or not (shown in the results): no need for its rule */
+  .showing-result .quest-rule {
+    display: none;
+  }
+
+  /* the bar, then the score (its emoji and points) on a line of its own */
+  .score-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
+    margin-top: 10px;
+  }
+
+  /* how far off, then the comment on the same line (it wraps under if it must) */
+  .verdict-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+
+  .verdict-text .gauge-caption {
+    flex: none;
+    max-width: 100%;
+  }
+
+  .verdict-text .verdict {
+    margin: 0;
+  }
+
+  .verdict-row {
+    margin-top: 8px;
+  }
+
+  .day-summary {
+    margin: 2px 0 10px;
+    padding: 8px 12px;
+  }
+
+  .day-rows li {
+    padding: 1px 0;
+  }
+
+  .day-total {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+}
+
+/* ---- wide screens, the narrow results column: room for everything ---- */
+@media (min-width: 800px) {
+  /* (clear of the collapse arrow in the corner) */
+  .showing-result .challenge-head {
+    padding-right: 16px;
+  }
+
+  /* a finished day: Other maps and Practice share a row, the countdown goes under them */
+  .showing-result .actions {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .showing-result .actions .next {
+    flex: 1 0 100%;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .showing-result .actions .next #countdown {
+    display: inline;
+  }
+}
+
+/* ---- the tutorial's first ring done: confetti, and Next ring asks to be tapped ---- */
+.confetti {
+  position: fixed;
+  top: -14px;
+  z-index: 60;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: confetti-fall var(--d, 2s) cubic-bezier(0.25, 0.6, 0.45, 1) forwards;
+}
+
+@keyframes confetti-fall {
+  to {
+    transform: translate(var(--x, 0), 105vh) rotate(var(--r, 360deg));
+  }
+}
+
+#next-btn {
+  position: relative;
+}
+
+#next-btn.tut-call {
+  animation: tut-call 1.3s ease-in-out infinite;
+}
+
+@keyframes tut-call {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(228, 87, 46, 0.7); }
+  50% { box-shadow: 0 0 0 8px rgba(228, 87, 46, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #next-btn.tut-call {
+    animation: none;
+  }
+}
+
+/* the city the tutorial's arrow names: a glow on the map, two rings pulsing out */
+.tut-city-glow {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.tut-city-glow::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px #fff, 0 0 18px 6px rgba(228, 87, 46, 0.8);
+}
+
+.tut-city-glow i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  animation: tut-city-pulse 1.8s ease-out infinite;
+}
+
+.tut-city-glow i:last-child {
+  animation-delay: 0.9s;
+}
+
+@keyframes tut-city-pulse {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(4); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-city-glow i {
+    animation: none;
+    opacity: 0.5;
+    transform: scale(2);
+  }
 }

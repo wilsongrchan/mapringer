@@ -147,6 +147,8 @@ function seedHistory() {
 }
 
 const VIEWS = [
+  // the tutorial ring, as a first-time visitor gets it (?firstvisit: whatever this browser has saved)
+  { name: "First visit (tutorial)", path: "/?firstvisit" },
   ring("Ring 1 · placing", 0, []),
   ring("Ring 2 · placing", 1, ["close"]),
   ring("Ring 1 · result", 0, ["close"]),
