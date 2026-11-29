@@ -175,6 +175,11 @@ let attempt = 0; // bumps on every reset so stale async work is ignored
 // all three rings on it. Days played before there was a pick keep each ring's
 // old fixed map (ring 1 Easy, ring 2 Standard, ring 3 Hard).
 let dayMap: Difficulty | null = TUTORIAL ? "easy" : UNLIMITED ? (carriedTest?.map ?? null) : loadDayMap(day);
+// After the landing screen, a returning player who picked today's map but hasn't played a ring
+// yet gets the picker again (owner, 2026-11-29), today's pick pre-selected (markLastMap). Once a
+// ring's played, the day stays on its map.
+const todaysEarlierPick = LANDING && !TUTORIAL && !PRACTICE && !UNLIMITED && dayMap && results.every((r) => !r) ? dayMap : null;
+if (todaysEarlierPick) dayMap = null;
 const ringMap = (st: Stage): Difficulty => dayMap ?? results[st]?.map ?? (dayDone() ? STAGES[st].map : "standard");
 let difficulty: Difficulty = ringMap(stage);
 
@@ -1205,8 +1210,8 @@ map.once("load", () => {
 });
 
 /**
- * After the landing screen: its satellite globe turns into the day's own map with
- * the game's ripple (as between rings). A day still to pick its map keeps the
+ * After the landing screen: its satellite globe cross-fades softly into the day's
+ * own map (owner, 2026-11-29: not the ripple, which read as a flash). A day still to pick its map keeps the
  * satellite globe under the picker; picking swaps it (pickMap's caller). A finished
  * day's result brings its own map (showResult's reveal).
  */
@@ -1217,8 +1222,7 @@ if (LANDING)
       return;
     }
     await revealDone;
-    const c = map.project(map.getCenter());
-    await rippleTo({ x: c.x, y: c.y }, () => (styleSwap = applyMapStyle(map, difficulty, LANG, gameLayers)));
+    await fadeTo(() => (styleSwap = applyMapStyle(map, difficulty, LANG, gameLayers)));
   });
 
 map.on("move", () => {
@@ -1715,6 +1719,23 @@ async function rippleTo(at: { x: number; y: number }, change: () => Promise<unkn
   });
 
   snap.hidden = true;
+}
+
+/** Change the map with a soft cross-fade: a snapshot of it fades out over the changed map. */
+async function fadeTo(change: () => Promise<unknown> | void) {
+  const snap = $<HTMLCanvasElement>("reveal-snap");
+  await snapshotTo(snap);
+  setMask(snap, "none");
+  snap.style.opacity = "1";
+  snap.hidden = false;
+  const timer = sleep(1200); // (slow tiles can fill in as it fades)
+  await Promise.race([Promise.resolve(change()), timer]);
+  await Promise.race([new Promise<void>((r) => map.once("idle", () => r())), timer]);
+  snap.style.transition = "opacity 0.7s ease";
+  snap.style.opacity = "0";
+  await sleep(720);
+  snap.hidden = true;
+  snap.style.transition = snap.style.opacity = "";
 }
 
 function setMask(el: HTMLElement, mask: string) {
@@ -3013,7 +3034,7 @@ function openPicker() {
 
 /** A returning player: the map they picked last time (an earlier day) is marked "Last time" and pre-selected. */
 function markLastMap() {
-  const last = loadAllDayMaps()
+  const last = todaysEarlierPick ?? loadAllDayMaps()
     .filter((d) => d.day < day)
     .sort((a, b) => b.day - a.day)[0]?.map;
   for (const b of mapDialog.querySelectorAll<HTMLButtonElement>("[data-map]")) {
@@ -3027,12 +3048,14 @@ function markLastMap() {
 }
 
 /** Ask which map to play the day on. */
-function pickMap(): Promise<Difficulty> {
+function pickMap(prepare?: (d: Difficulty) => Promise<void>): Promise<Difficulty> {
   return new Promise((resolve) => {
-    const onClick = (e: Event) => {
+    const onClick = async (e: Event) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-map]");
       if (!btn) return;
       mapDialog.removeEventListener("click", onClick);
+      // (the chosen map loads behind the picker first, so its change never shows)
+      if (prepare) await prepare(btn.dataset.map as Difficulty);
       picking = false;
       document.body.classList.remove("picking-map");
       mapDialog.close();
@@ -3052,15 +3075,17 @@ if (!dayMap && !dayDone()) landingDone.then(() => {
   // no ring until there's a map to play it on (also under a first visit's how-to-play)
   document.body.classList.add("picking-map");
   const ask = () =>
-    pickMap().then((d) => {
+    pickMap(async (d) => {
+      // the picked map loads while the picker's still up (at most 1.5 s: slow tiles fill in after)
+      if (difficulty === d) return;
+      difficulty = d;
+      styleSwap = applyMapStyle(map, d, LANG, gameLayers);
+      await Promise.race([styleSwap.then(() => new Promise<void>((r) => map.once("idle", () => r()))), sleep(1500)]);
+    }).then((d) => {
       dayMap = d;
       if (!UNLIMITED) {
         saveDayMap(day, d);
         pushDayMap(day, d);
-      }
-      if (difficulty !== d) {
-        difficulty = d;
-        styleSwap = applyMapStyle(map, d, LANG, gameLayers);
       }
       renderPuzzle();
       zoomToRing();

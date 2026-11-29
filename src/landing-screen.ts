@@ -168,7 +168,6 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
       const spot = artGlobe();
       const dx = spot.x - innerWidth / 2, dy = spot.y - innerHeight / 2;
       const layers = [$("map"), $("landing-globe-layer")];
-      setTimeout(showLabels, MS * 0.6); // (labels fade back in near the end)
       await new Promise<void>((settle) => {
         const t0 = performance.now();
         const frame = (now: number) => {
@@ -176,14 +175,20 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
           const z = curve(t) * total; // (how far along, in zoom levels)
           const scale = 2 ** Math.min(0, z - grow); // (the shrink, until full size)
           const f = (scale - s0) / (1 - s0); // (the globe's centre moves to the middle as it grows)
-          const transform = scale < 1 ? `translate(${dx * (1 - f)}px, ${dy * (1 - f)}px) scale(${scale})` : "";
+          // (never "none" mid-move: the browser would rebuild the map's layer, a hitch at full size)
+          const transform = `translate(${scale < 1 ? dx * (1 - f) : 0}px, ${scale < 1 ? dy * (1 - f) : 0}px) scale(${scale})`;
           for (const el of layers) el.style.transform = transform;
           map.jumpTo({ zoom: z0 + Math.max(0, z - grow), center: [from.lng + dLng * curve(t), from.lat + dLat * curve(t)] });
           if (t < 1) requestAnimationFrame(frame);
-          else settle();
+          else {
+            for (const el of layers) el.style.transform = "";
+            settle();
+          }
         };
         requestAnimationFrame(frame);
       });
+      // the labels come back once it's still (restyling every label layer mid-move would make it hitch)
+      showLabels();
       body.classList.remove("landing", "landing-zoom", "landing-returning");
       body.classList.add("landed"); // (style.css: the game's UI fades in)
       $("landing").hidden = true;

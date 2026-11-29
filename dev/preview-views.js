@@ -150,7 +150,26 @@ const VIEWS = [
   // the landing screen (?landing, landing-screen.ts): a new player gets Play now, then the
   // tutorial; a returning one, Welcome back and straight in. Both zoom into the game's globe.
   { name: "Landing · new player", path: "/?landing&firstvisit" },
-  { name: "Landing · returning", path: "/?landing&unlimited=0" },
+  // a returning player on a new day: yesterday played on Hard, nothing yet today (the picker,
+  // Hard marked "Last time"); and one partway through today (straight to the next ring)
+  {
+    name: "Landing · returning",
+    path: "/?landing&unlimited=0",
+    before: () => {
+      localStorage.setItem("mapringer:seen-help", "1");
+      saveDay(YESTERDAY, ["close", "done", "pass"], "hard");
+      clearDay(TODAY);
+    },
+  },
+  {
+    name: "Landing · returning, mid-day",
+    path: "/?landing&unlimited=0",
+    before: () => {
+      localStorage.setItem("mapringer:seen-help", "1");
+      clearDay(TODAY);
+      saveDay(TODAY, ["close"], "standard");
+    },
+  },
   // the tutorial ring, as a first-time visitor gets it (?firstvisit: whatever this browser has saved)
   { name: "First visit (tutorial)", path: "/?firstvisit" },
   ring("Ring 1 · placing", 0, []),

@@ -4085,13 +4085,14 @@ button.day-row.on {
 }
 
 /* no top or bottom bar, nothing of the game's UI: just the glow, the globe and the mark */
-body.landing > :not(.space, #map, #landing, dialog, script) {
+body.landing > :not(.space, #map, #landing, dialog, script, .reveal-snap) {
   opacity: 0;
   pointer-events: none;
 }
 
 body.landing #map {
   pointer-events: none;
+  will-change: transform; /* (one layer for the whole move: no hitch as it reaches full size) */
 }
 
 /* (#landing is shown from the first paint, before landing-screen.ts runs) */
@@ -4359,7 +4360,8 @@ body.landing-zoom .landing-mark {
 }
 
 /* landed: the game's UI fades in (once), and the map picker rises in gently */
-body.landed > :not(.space, #map, #landing, dialog, script) {
+/* (not the map's snapshot, .reveal-snap: it must cover the map at once while the map changes underneath) */
+body.landed > :not(.space, #map, #landing, dialog, script, .reveal-snap) {
   animation: landing-ui-in 0.7s ease both;
 }
 
