@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f1218" />
+    <!-- the home-screen app: the map runs up under the notch / Dynamic Island (white clock on top);
+         the header keeps clear of it with --safe-top. (A Safari tab draws that strip itself.) -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>MapRinger</title>
     <meta name="description" content="A daily map game: drop the ring anywhere on Earth to fit the target population inside it." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%23e4572e' stroke-width='4'/></svg>" />
@@ -161,7 +166,6 @@
         <!-- how far off and a comment, then what's next -->
         <div class="verdict-row">
           <div class="verdict-text">
-            <p class="gauge-caption" id="gauge-caption"></p>
             <p class="verdict" id="verdict"></p>
           </div>
           <div class="cta">
@@ -201,6 +205,9 @@
         <button class="dialog-x" id="help-close" data-i18n-label="closeLabel" aria-label="Close">✕</button>
       </div>
 
+      <!-- two columns on wide screens (the demo and the steps | maps, scoring, replay), so it fits without scrolling -->
+      <div class="help-cols">
+      <div class="help-a">
       <div class="demo" id="demo" aria-hidden="true">
         <!-- the demo's challenge (day 1, ring 1, Easy map): the real count for that 20 km ring is 6,556,463 -->
         <div class="demo-challenge" id="demo-challenge"></div>
@@ -217,7 +224,8 @@
         <li class="s2" data-i18n-html="step2">Pan the map to move the ring over a place you think fits.</li>
         <li class="s3" data-i18n-html="step3">Lock it in. You get <strong>one</strong> try, then see the real count and the closest ring that would have hit it.</li>
       </ol>
-
+      </div>
+      <div class="help-b">
       <p class="small" data-i18n-html="helpMaps"></p>
       <!-- the same spot (Hong Kong) on each map -->
       <div class="map-shots">
@@ -227,6 +235,8 @@
       </div>
       <div class="small" data-i18n-html="helpScoring"></div>
       <button class="secondary replay-tut" id="replay-tut" data-i18n="replayTutorial">Replay tutorial</button>
+      </div>
+      </div>
 
       <details class="credits">
         <summary data-i18n-html="credits">Credits &amp; licences</summary>

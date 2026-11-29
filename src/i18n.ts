@@ -112,11 +112,8 @@ const en = {
   highestLine: (v: Vars) => ` (highest ground in your ring: ${v.m} m / ${v.ft} ft)`,
   questRule: (v: Vars) => `Miss the ★ quest = pass/fail: ${v.half} or 0 pts.`,
   questDoneLine: "★ Quest complete",
-  questSearching: "Looking for a ring that does the quest…",
   questShow: "Show on map ›",
-  questSample: "★ Closest that does the quest: ",
-  questSampleNear: (v: Vars) => `★ Closest that does the quest (${v.acc}% of target): `,
-  questMissedLine: (v: Vars) => `Quest not done, so this ring is pass / fail`,
+  questMissedLine: "★ Quest not done",
   africa: "Africa",
   asia: "Asia",
   europe: "Europe",
@@ -140,13 +137,7 @@ const en = {
   verdictBadMany: "It's getting crowded here!|Sharing is caring during spring…|Where do we come from? What are we?",
   verdictOcean: "Under the sea… under the sea…",
 
-  nobody: "Nobody lives there!",
-  onTarget: "Right on target",
-  tooMany: (v: Vars) => `${v.amount} too many people`,
-  tooFew: (v: Vars) => `${v.amount} too few people`,
   // close rings (🎯 / 🟠) sound encouraging
-  onlyTooMany: (v: Vars) => `Only ${v.amount} too many people`,
-  onlyTooFew: (v: Vars) => `Only ${v.amount} too few people`,
 
   searching: "Finding closest ring…",
   foundSelf: "Your ring hits it!",
@@ -268,10 +259,9 @@ const en = {
   // help dialog
   howToPlay: "How to play",
   demoResult: "<strong>6,556,463</strong> people · 🎯 <strong>80</strong> / 80 pts",
-  step1: "Three rings a day, each with a size and a target population.",
-  step2: "Move the globe to put the ring where you think it fits.",
-  step3:
-    "Lock it in: <strong>one</strong> try. Then see the real count and the closest ring that hits it.",
+  step1: "Look at the ring size and target population.",
+  step2: "Move the globe to place the ring where you think it will enclose the target population.",
+  step3: "Lock in!",
   helpMaps: "<strong>Maps:</strong> pick one each day for all three rings.",
   helpScoring:
     '<strong>Scoring:</strong> closer = more points (max 80 · 100 · 150).<ul class="score-key"><li><span>🎯</span>within 15%</li><li><span>🟠</span>within 2×</li><li><span>🟡</span>within 5×</li><li><span>⚪</span>too far off</li><li><span>🌙</span>quest skipped, within 2.5×: half points</li></ul>',
@@ -398,11 +388,8 @@ const zh: Record<Key, Entry> = {
   highestLine: (v) => `（圈內最高點：海拔 ${v.m} 米）`,
   questRule: (v) => `未完成★任務＝只計合格與否：${v.half} 或 0 分。`,
   questDoneLine: "★ 任務完成",
-  questSearching: "正在尋找完成任務的圈…",
   questShow: "在地圖上顯示 ›",
-  questSample: "★ 最接近又完成任務的圈：",
-  questSampleNear: (v) => `★ 完成任務而最接近目標的圈（${v.acc}%）：`,
-  questMissedLine: (v) => `任務未完成，這個圈只計合格與否`,
+  questMissedLine: "★ 任務未完成",
   africa: "非洲",
   asia: "亞洲",
   europe: "歐洲",
@@ -423,12 +410,6 @@ const zh: Record<Key, Entry> = {
   verdictBadMany: "好擠啊！|圈圈圓圓圈圈，天天年年天天|我是誰？我在哪裡？",
   verdictOcean: "通常大海裡不住人⋯⋯",
 
-  nobody: "那裡沒有人住！",
-  onTarget: "正中目標",
-  tooMany: (v) => `人數多了 ${v.amount}`,
-  tooFew: (v) => `人數少了 ${v.amount}`,
-  onlyTooMany: (v) => `只多了 ${v.amount}`,
-  onlyTooFew: (v) => `只少了 ${v.amount}`,
 
   searching: "正在尋找最接近的圈…",
   foundSelf: "你的圈正中目標！",
@@ -548,9 +529,9 @@ const zh: Record<Key, Entry> = {
 
   howToPlay: "玩法",
   demoResult: "<strong>6,556,463</strong> 人 · 🎯 <strong>80</strong> / 80 分",
-  step1: "每日三個圈，各有大小和目標人口。",
-  step2: "移動地球，把圈放到你認為人數剛好的地方。",
-  step3: "鎖定：只有<strong>一次</strong>機會，之後顯示真實人數和最近的正確圈。",
+  step1: "看看圈的大小和目標人口。",
+  step2: "移動地球，把圈放到你認為能圈住目標人口的地方。",
+  step3: "鎖定！",
   helpMaps: "<strong>地圖：</strong>每日選一張，三個圈都用它。",
   helpScoring:
     '<strong>計分：</strong>越接近目標，分數越高（滿分 80 · 100 · 150）。<ul class="score-key"><li><span>🎯</span>相差 15% 以內</li><li><span>🟠</span>2 倍以內</li><li><span>🟡</span>5 倍以內</li><li><span>⚪</span>相差太遠</li><li><span>🌙</span>未完成任務，2.5 倍以內：得一半分數</li></ul>',

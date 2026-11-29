@@ -309,8 +309,11 @@ a {
   gap: 8px;
 }
 
+/* (room for emoji drawn bigger than the text, as on Windows and Android, so they're never clipped) */
 .score .bar {
-  line-height: 1;
+  display: inline-block;
+  line-height: 1.25;
+  padding: 2px 0;
 }
 
 .verdict-text {
@@ -835,6 +838,7 @@ dialog:modal {
   display: block;
   width: 100%;
   height: auto;
+  object-fit: cover; /* (main.ts fitHelp may make it shorter) */
   aspect-ratio: 300 / 160;
   background: #0b111c;
 }
@@ -1506,6 +1510,8 @@ dialog.confirm .dialog-actions button {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
+  /* (main.ts fitHelp may make it shorter: a strip of the same spot) */
+  object-fit: cover;
   border-radius: 8px;
   border: 1px solid var(--border);
 }
@@ -2237,7 +2243,7 @@ body.picking-map :is(.challenge, .ring-overlay, .crosshair, .lock-wrap, .zoom-hi
 /* ---- the map picker isn't modal: it and its shade sit below the header, which stays usable ---- */
 .pick-shade {
   position: fixed;
-  inset: calc(var(--safe-top) + var(--header-h)) 0 0;
+  inset: 0; /* (the whole screen: the header sits above it, still usable) */
   z-index: 20;
   background: rgba(0, 0, 0, 0.35);
 }
@@ -2639,15 +2645,14 @@ dialog.stats .friend-title {
   z-index: 3;
   margin: 0;
   max-width: calc(100% - 32px);
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(15, 18, 24, 0.85);
+  /* just text, no pill (a soft dark shadow keeps it readable on light maps) */
+  padding: 4px 8px;
   color: #fff;
   font-size: calc(14px * var(--ts));
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6);
 }
 
 .zoom-hint.nudge {
@@ -2897,8 +2902,7 @@ body.tut-intro-on .zoom-hint {
 /* the intro: everything dimmed but the challenge, which is lit up */
 .tut-shade {
   position: fixed;
-  /* (below the header: its buttons, Skip tutorial among them, stay usable) */
-  inset: calc(var(--safe-top) + var(--header-h)) 0 0;
+  inset: 0;
   z-index: 40;
   background: rgba(4, 6, 10, 0.72);
 }
@@ -3522,4 +3526,178 @@ body.picking-map .tut-hint {
   .seg button:hover {
     border-color: var(--accent);
   }
+}
+
+/* ---- How to play: fits the screen without scrolling ---- */
+/* the scoring key in two columns (the long last line across both) */
+#help-dialog .score-key {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+
+#help-dialog .score-key li:last-child {
+  grid-column: 1 / -1;
+}
+
+#help-dialog .demo-steps {
+  margin: 0 0 10px;
+}
+
+#help-dialog .replay-tut {
+  margin: 10px 0 8px;
+  padding: 10px;
+}
+
+/* (where it still has to scroll, a thin scrollbar) */
+dialog {
+  scrollbar-width: thin;
+}
+
+/* wide screens: a wider card, two columns side by side */
+@media (min-width: 800px) {
+  #help-dialog {
+    width: min(calc(720px * var(--ts)), calc(100% - 32px));
+  }
+
+  #help-dialog .help-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  #help-dialog .help-b > .small:first-child {
+    margin-top: 4px;
+  }
+}
+
+/* phones: a little less padding, so it fits an ordinary phone screen */
+@media (max-width: 799px) {
+  #help-dialog {
+    padding: 16px 16px 12px;
+  }
+
+  #help-dialog .replay-tut {
+    margin: 8px 0 6px;
+  }
+}
+
+/* ---- the header's round buttons (language, stats, help, settings): liquid glass ----
+   A clear lens: it blurs and saturates the map behind it (a light dark tint keeps the
+   white glyphs readable on light maps too), a thin specular rim brightest where the light
+   comes from (top left), a sheen inside the top edge, a glow along the bottom where the
+   glass bends the light, and a soft shadow under it. */
+.topbar .icon-btn {
+  position: relative;
+  border: none;
+  background:
+    radial-gradient(90% 60% at 50% 115%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 70%),
+    radial-gradient(70% 50% at 35% 0%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 70%),
+    rgba(26, 28, 36, 0.28);
+  -webkit-backdrop-filter: blur(10px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(10px) saturate(190%) brightness(1.04);
+  box-shadow:
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.18),
+    inset 0 10px 10px -10px rgba(255, 255, 255, 0.55),
+    inset 0 -6px 10px -8px rgba(0, 0, 0, 0.3),
+    0 4px 14px rgba(0, 0, 0, 0.26),
+    0 1px 3px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: background 0.2s, transform 0.15s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+/* the specular rim: a 1 px ring, bright at the top left and bottom right, faint between */
+.topbar .icon-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(255, 255, 255, 0.18) 35%,
+    rgba(255, 255, 255, 0.06) 60%,
+    rgba(255, 255, 255, 0.45)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.topbar .icon-btn svg {
+  position: relative;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45));
+}
+
+@media (hover: hover) {
+  .topbar .icon-btn:hover {
+    background:
+      radial-gradient(90% 60% at 50% 115%, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 70%),
+      radial-gradient(70% 50% at 35% 0%, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0) 70%),
+      rgba(26, 28, 36, 0.22);
+  }
+}
+
+/* pressed: the lens swells a little, like Apple's */
+.topbar .icon-btn:active {
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar .icon-btn {
+    transition: none;
+  }
+
+  .topbar .icon-btn:active {
+    transform: none;
+  }
+}
+
+/* ---- no header bar: the MapRinger mark and name sit right on the map, next to the glass buttons ---- */
+.topbar {
+  background: transparent;
+  border-bottom: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  /* (above the map picker's shade, so language, stats, help and settings stay usable) */
+  z-index: 25;
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+/* white with a soft shadow: readable over light maps and the dark sky alike */
+/* (a tight dark edge so map labels can't blend into it, then a wider soft glow) */
+.brand {
+  color: #fff;
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.95),
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 2px 6px rgba(0, 0, 0, 0.7),
+    0 0 16px rgba(0, 0, 0, 0.55);
+}
+
+.brand .num {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.brand svg {
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.95)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 8px rgba(0, 0, 0, 0.5));
+}
+
+/* a soft fade behind the floating header (not a bar): keeps the name and the glass clear of busy map labels */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -28px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0.18) 55%, rgba(0, 0, 0, 0));
+  pointer-events: none;
+  z-index: -1;
 }

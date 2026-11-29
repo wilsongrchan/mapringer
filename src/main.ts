@@ -20,7 +20,6 @@ import {
   fmt,
   fmtPoints,
   gradeRing,
-  levelOf,
   msUntilNextPuzzle,
   PASS_SCORE,
   PASS_SHARE,
@@ -58,16 +57,15 @@ const IMPERIAL = (() => {
   return /^en-US$/i.test(navigator.language);
 })();
 const KM_PER_MI = 1.609344;
-/** A distance's number as shown: whole km, or miles (one decimal under 10 mi). */
+/** A distance's number as shown: whole km or whole miles (never 0 for a distance that isn't). */
 function distNum(km: number): number {
-  if (!IMPERIAL) return Math.round(km);
-  const mi = km / KM_PER_MI;
-  return mi >= 10 ? Math.round(mi) : Math.round(mi * 10) / 10;
+  const n = Math.round(IMPERIAL ? km / KM_PER_MI : km);
+  return n === 0 && km > 0 ? 1 : n;
 }
-/** A distance as shown: "20 km", "12 mi", "6.2 mi" (or 公里 / 英里). */
+/** A distance as shown: "20 km", "12 mi", "2 mi" (or 公里 / 英里). */
 function dist(km: number): string {
   const n = distNum(km);
-  return `${Number.isInteger(n) ? fmt(n) : n.toFixed(1)} ${t(IMPERIAL ? "unitMi" : "unitKm")}`;
+  return `${fmt(n)} ${t(IMPERIAL ? "unitMi" : "unitKm")}`;
 }
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
@@ -180,10 +178,14 @@ function wholeGlobeZoom(): number {
   return Math.max(0.6, Math.min(2.2, Math.log2((room * Math.PI) / 512)));
 }
 
+/** How big the ring's radius is drawn when a ring starts (main.ts zoomToRing): a ring, not a dot. */
+const START_RING_PX = 28;
+
 const map = new maplibregl.Map({
   container: "map",
   style: { version: 8, sources: {}, layers: [], projection: GLOBE },
-  center: carried?.camera.center ?? [10, 25],
+  // (the South China Sea, just south of Hong Kong: zoomed in, there's a big city right there)
+  center: carried?.camera.center ?? [114.3, 21.2],
   zoom: carried?.camera.zoom ?? wholeGlobeZoom(),
   // never smaller than the whole globe filling the screen (see the resize below)
   minZoom: wholeGlobeZoom(),
@@ -213,6 +215,21 @@ map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-lef
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 addEventListener("resize", () => map.setMinZoom(wholeGlobeZoom()));
+
+/**
+ * A ring starting: ease in from the globe until the ring is clearly a ring
+ * (START_RING_PX across its radius) in the middle, not a dot. Big rings are
+ * already that big on the globe, so they barely move.
+ */
+function zoomToRing(duration = 1400) {
+  if (locked) return;
+  const c = map.getCenter();
+  const a = map.project(c);
+  const b = map.project([c.lng, Math.min(89, c.lat + puzzle.radiusKm / 111.32)]);
+  const px = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!(px > 0) || px >= START_RING_PX) return;
+  map.easeTo({ zoom: Math.min(map.getMaxZoom(), map.getZoom() + Math.log2(START_RING_PX / px)), duration, essential: true });
+}
 
 // Zooming out past the whole globe: the globe (and the ring on it) squeezes a
 // little smaller, harder the further you push, then springs back with a small
@@ -1489,7 +1506,6 @@ function setResultLayout(on: boolean) {
   // refit its line, then place the results below its new spot
   requestAnimationFrame(() => {
     fitChallenge();
-    fitCaption(); // (its column changes width too)
     updateChallengeBottom();
   });
   // shifting the map's centre waits for any reveal wipe, which needs a still map
@@ -1538,24 +1554,6 @@ renderGaugeBands();
 const gaugePos = (ratio: number) =>
   ratio <= 0 ? 0 : 50 + 50 * Math.max(-1, Math.min(1, Math.log10(ratio) / GAUGE_DECADES));
 
-function gaugeCaption(r: Result): string {
-  if (r.population <= 0) return t("nobody");
-  if (r.accuracy >= MATCH_ACCURACY) return t("onTarget");
-  const ratio = r.population / puzzle.target;
-  const over = ratio > 1;
-  const factor = over ? ratio : 1 / ratio;
-  const amount = factor < 2 ? `${Math.round((factor - 1) * 100)}%` : `${factor < 10 ? factor.toFixed(1) : fmt(factor)}×`;
-  // a 🎯 or 🟠 ring was close: "Only 30% too many people" / 「只多了 30%」
-  const close = ["bullseye", "good"].includes(levelOf(r.score).level);
-  return t(close ? (over ? "onlyTooMany" : "onlyTooFew") : over ? "tooMany" : "tooFew", { amount });
-}
-
-/** "Only 64% too many people" always on one line: the font shrinks to fit its column. */
-const fitCaption = () => {
-  if (!$("result-panel").hidden) fitOneLine($("gauge-caption"), (wide.matches ? 15 : 14) * textScale(), 10);
-};
-addEventListener("resize", fitCaption);
-
 function renderGauge(r: Result, animate: boolean) {
   const marker = $("gauge-marker");
   const ratio = r.population / puzzle.target;
@@ -1564,9 +1562,7 @@ function renderGauge(r: Result, animate: boolean) {
   marker.classList.toggle("good", r.accuracy >= MATCH_ACCURACY);
   marker.classList.toggle("off-left", offScale && ratio < 1);
   marker.classList.toggle("off-right", offScale && ratio > 1);
-  // "Only 53% too many people", then a comment ("Solid placement.") under it
-  $("gauge-caption").textContent = gaugeCaption(r);
-  fitCaption();
+  // just a comment ("Solid placement."): the bar above shows how far off it was
   $("verdict").textContent = verdict(r);
   const gauge = $("gauge");
   gauge.classList.remove("animate");
@@ -1671,7 +1667,7 @@ function showResult(r: Result, animate: boolean) {
   }
   const max = STAGES[r.stage].max;
   // "🎯  80 / 80 pts": the level and the points (the 0–100 closeness score
-  // behind the level isn't shown; the caption says how far off the ring was)
+  // behind the level isn't shown; the bar shows how far off the ring was)
   $("result-bar").textContent = r.emoji;
   $("result-points").innerHTML = t("points", { points: fmtPoints(r.points), max });
   $("result-summary").innerHTML = t("summary", { pop: fmt(r.population), emoji: r.emoji, points: fmtPoints(r.points), max });
@@ -1679,7 +1675,7 @@ function showResult(r: Result, animate: boolean) {
   const qr = $("quest-result");
   $("quest-lines").hidden = r.questDone === undefined;
   qr.classList.toggle("done", !!r.questDone);
-  qr.textContent = r.questDone ? t("questDoneLine") : t("questMissedLine", { pass: PASS_SCORE });
+  qr.textContent = r.questDone ? t("questDoneLine") : t("questMissedLine");
   if (r.highest !== undefined) qr.textContent += t("highestLine", heights(r.highest));
   renderDayEnd();
   updateRing();
@@ -1693,44 +1689,27 @@ function showResult(r: Result, animate: boolean) {
     if (myAttempt === attempt) fitRings([{ center, radiusKm: puzzle.radiusKm * 1.3 }], animate ? 800 : 0);
   });
 
-  // The green ring is the player's own (if it hit the target) or the closest
-  // one that does. If that ring doesn't also do the quest, find the closest
-  // ring that hits the target AND does the quest, and show it in gold.
+  // The green ring: the player's own if it hit the target (and, on a ring with
+  // a quest, did the quest too); otherwise the closest ring that does. On a
+  // ring with a quest, the green ring always does the quest.
   const q = quest;
-  const qa = $("quest-answer");
-  if (q) {
-    qa.hidden = false;
-    qa.classList.add("searching");
-    qa.textContent = t("questSearching");
-  }
-  const questCheck = (greenDone: Promise<boolean>) => {
-    if (!q) return;
-    greenDone
-      .catch(() => false)
-      .then((ok) => {
-        if (myAttempt !== attempt) return;
-        if (ok) qa.hidden = true;
-        else findQuestAnswer(r, q, myAttempt, animate);
-      });
-  };
-
-  if (r.accuracy >= MATCH_ACCURACY) {
+  $("quest-answer").hidden = true;
+  if (r.accuracy >= MATCH_ACCURACY && (!q || r.questDone)) {
     setAnswerLine("found");
-    questCheck(Promise.resolve(!!r.questDone));
     return;
   }
   setAnswerLine("searching");
+  if (q) {
+    findQuestAnswer(r, q, myAttempt, animate);
+    return;
+  }
   findClosestAnswer(center, puzzle.radiusKm, puzzle.target, readBlock)
     .then((res) => {
-      if (myAttempt !== attempt) return;
-      showAnswer(r, res, animate);
-      // (a best miss isn't a correct ring, so the quest still gets its own)
-      questCheck(q && res.answer ? questOkAt(q, res.answer.center) : Promise.resolve(false));
+      if (myAttempt === attempt) showAnswer(r, res, animate);
     })
     .catch((e) => {
       console.error(e);
       if (myAttempt === attempt) setAnswerLine("error");
-      questCheck(Promise.resolve(false));
     });
 }
 
@@ -1803,17 +1782,13 @@ async function questOkAt(q: Quest, center: LngLat): Promise<boolean> {
 }
 
 /**
- * When the green ring doesn't do the quest: find the closest ring that hits
- * the target (within 5%) and does it, searching around the player's ring
- * first, then around places that suit the quest (nearest first). If none is
- * that close, show the ring that does the quest and comes closest to the
- * target, with how close it gets: there's always a gold ring.
+ * The green ring on a ring with a quest: the closest ring that hits the target
+ * (within 5%) and does the quest, searching around the player's ring first,
+ * then around places that suit the quest (nearest first). If none is that
+ * close, the ring that does the quest and comes closest to the target, with
+ * how close it gets: there's always a green ring.
  */
 async function findQuestAnswer(r: Result, q: Quest, myAttempt: number, animate: boolean) {
-  const el = $("quest-answer");
-  el.hidden = false;
-  el.classList.add("searching");
-  el.textContent = t("questSearching");
   const player = { lng: r.lng, lat: r.lat };
   const anchors = questAnchors(q, player);
   const origins = [player, ...anchors].slice(0, 7);
@@ -1846,17 +1821,17 @@ async function findQuestAnswer(r: Result, q: Quest, myAttempt: number, animate: 
     console.error(e);
   }
   if (myAttempt !== attempt) return;
-  el.classList.remove("searching");
-  const shown = found ?? fallback;
+  const shown: { center: LngLat; accuracy: number } | null = found ?? fallback;
   if (!shown) {
-    el.hidden = true; // (only if the data couldn't load at all)
+    setAnswerLine("error"); // (only if the data couldn't load at all)
     return;
   }
+  // under the target, like any green ring: "4 km away · Hong Kong", or "Best nearby (80%): …"
   const where = t("away", { km: dist(haversineKm(player, shown.center)) });
-  const label = found ? t("questSample") : t("questSampleNear", { acc: shown.accuracy.toFixed(0) });
-  showPlace(el, shown.center, myAttempt, `${label}${where} · `);
-  setData("quest-answer", circleFeature(shown.center, puzzle.radiusKm));
-  setCenters([...centerPoints.filter((p) => p.kind !== "quest"), { kind: "quest", at: shown.center }]);
+  setAnswerLine("found");
+  showPlace($("answer-place"), shown.center, myAttempt, found ? `${where} · ` : t("noHit", { acc: shown.accuracy.toFixed(1), where }));
+  setData("answer", circleFeature(shown.center, puzzle.radiusKm));
+  setCenters([...centerPoints.filter((p) => p.kind !== "answer"), { kind: "answer", at: shown.center }]);
   revealDone.then(() => {
     if (myAttempt === attempt) fitShown(animate ? 1200 : 0);
   });
@@ -2027,6 +2002,7 @@ async function startRing(st: Stage) {
       resetPlay();
       return styleSwap;
     });
+    zoomToRing();
     // the tutorial's second ring: first, what a quest is (and the arrow waits for a turned-down lock-in again)
     if (TUTORIAL && st === 1) {
       tutGuideOn = false;
@@ -2371,6 +2347,30 @@ const helpDialog = $<HTMLDialogElement>("help-dialog");
 $("help-btn").addEventListener("click", () => helpDialog.showModal());
 
 /**
+ * How to play fits the screen without scrolling: whatever doesn't fit comes
+ * out of the three map pictures first (cropped to strips, down to 40 px), then
+ * the demo video (down to 100 px). Screens with room see it as designed.
+ */
+function fitHelp() {
+  if (!helpDialog.open) return;
+  const shots = [...helpDialog.querySelectorAll<HTMLImageElement>(".map-shots img")];
+  const video = $("demo-video");
+  for (const el of [...shots, video]) el.style.height = "";
+  const over = () => helpDialog.scrollHeight - helpDialog.clientHeight;
+  let extra = over();
+  if (extra <= 0) return;
+  const shotH = shots[0]?.getBoundingClientRect().height ?? 0;
+  const newShot = Math.max(40, shotH - extra);
+  for (const img of shots) img.style.height = `${newShot}px`;
+  extra = over();
+  if (extra <= 0) return;
+  const videoH = video.getBoundingClientRect().height;
+  video.style.height = `${Math.max(100, videoH - extra)}px`;
+}
+new MutationObserver(() => requestAnimationFrame(fitHelp)).observe(helpDialog, { attributes: true, attributeFilter: ["open"] });
+addEventListener("resize", () => requestAnimationFrame(fitHelp));
+
+/**
  * How-to-play demo: a 7 s clip recorded from the real game (day 1, ring 1 on the
  * satellite map: spin the globe,
  * zoom into Hong Kong, the ring turns green at 5.3 s). The lock button, the
@@ -2493,7 +2493,7 @@ function placeTutNote() {
 /** On from the intro's highlights: the size, then the target, then play. */
 function nextIntro() {
   if (coachStep === "km") setCoach("pop");
-  else if (coachStep === "pop" || coachStep === "quest") setCoach(ringTooSmall ? "drag" : "place");
+  else if (coachStep === "pop" || coachStep === "quest") setCoach("drag"); // (the drag hint first, always)
 }
 
 /**
@@ -2519,9 +2519,9 @@ addEventListener("resize", () => {
 });
 /** The ring just became visible (or too small again): on to the next tip, or back one. */
 function tutorialRingSize(small: boolean) {
-  if (coachStep !== "drag" && coachStep !== "zoom" && coachStep !== "place") return;
+  // (the drag hint waits for a drag: see dragend)
   if (small && coachStep === "place") setCoach("zoom");
-  else if (!small && coachStep !== "place") setCoach("place");
+  else if (!small && coachStep === "zoom") setCoach("place");
 }
 // the drag step's note ("Try a crowded city") only from the hand's second showing:
 // whoever gets it straight away never needs it (it appears while the hand is hidden)
@@ -2832,6 +2832,9 @@ function pickMap(): Promise<Difficulty> {
   });
 }
 
+// a day whose map is already picked (or the tutorial): zoom in to the ring once the globe is up
+if (dayMap && !carried && !locked) map.once("load", () => setTimeout(() => zoomToRing(), 500));
+
 if (!dayMap && !dayDone()) {
   // no ring until there's a map to play it on (also under a first visit's how-to-play)
   document.body.classList.add("picking-map");
@@ -2847,6 +2850,7 @@ if (!dayMap && !dayDone()) {
         styleSwap = applyMapStyle(map, d, LANG, gameLayers);
       }
       renderPuzzle();
+      zoomToRing();
     });
   // first visit: the how-to-play comes first
   if (helpDialog.open) helpDialog.addEventListener("close", ask, { once: true });
