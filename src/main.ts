@@ -2372,9 +2372,11 @@ addEventListener("resize", () => requestAnimationFrame(fitHelp));
 
 /**
  * How-to-play demo: a 7 s clip recorded from the real game (day 1, ring 1 on the
- * satellite map: spin the globe,
- * zoom into Hong Kong, the ring turns green at 5.3 s). The lock button, the
- * result chip and the step highlights follow the video's own clock.
+ * satellite map: spin the globe, zoom into Hong Kong, the ring turns green at
+ * 5.3 s). The three steps light up with it: each play first holds the opening
+ * frame (step 1: the ring size and target pulse in the banner), then step 2 as
+ * the globe moves, step 3 from the lock-in on. The lock button and the result
+ * chip follow the video's own clock.
  */
 {
   const video = $<HTMLVideoElement>("demo-video");
@@ -2382,17 +2384,39 @@ addEventListener("resize", () => requestAnimationFrame(fitHelp));
   video.src = `${import.meta.env.BASE_URL}help/demo-${LANG}.mp4`;
   $("demo-challenge").innerHTML = t("challengeLine", { target: people(6_500_000), radius: dist(20), article: article(distNum(20)) });
   video.poster = `${import.meta.env.BASE_URL}help/demo-${LANG}.jpg`;
+  const HOLD_MS = 1600; // step 1, on the opening frame
+  let holding = false;
+  let holdTimer: number | undefined;
   const sync = () => {
     const s = video.currentTime;
-    demo.dataset.phase = s < 0.4 ? "rules" : s < 4.9 ? "move" : s < 5.3 ? "lock" : s < 6.8 ? "result" : "end";
+    demo.dataset.phase = holding || s < 0.4 ? "rules" : s < 4.9 ? "move" : s < 5.3 ? "lock" : s < 6.8 ? "result" : "end";
     if (helpDialog.open) requestAnimationFrame(sync);
   };
-  const start = () => {
+  // from the top: hold the first frame, then play (and again each time it ends)
+  const playFromTop = () => {
+    clearTimeout(holdTimer);
+    video.pause();
     video.currentTime = 0;
-    video.play().catch(() => {}); // autoplay can be blocked (e.g. Low Power Mode): the poster shows
+    holding = true;
+    holdTimer = window.setTimeout(() => {
+      holding = false;
+      if (helpDialog.open) video.play().catch(() => {}); // autoplay can be blocked (e.g. Low Power Mode): the poster shows
+    }, HOLD_MS);
+  };
+  video.addEventListener("ended", () => {
+    if (helpDialog.open) playFromTop();
+  });
+  const start = () => {
+    playFromTop();
     requestAnimationFrame(sync);
   };
-  new MutationObserver(() => (helpDialog.open ? start() : video.pause())).observe(helpDialog, { attributes: true, attributeFilter: ["open"] });
+  new MutationObserver(() => {
+    if (helpDialog.open) start();
+    else {
+      clearTimeout(holdTimer);
+      video.pause();
+    }
+  }).observe(helpDialog, { attributes: true, attributeFilter: ["open"] });
   if (helpDialog.open) start();
 }
 /** Before a reload (language, units): keep the map view, and in test mode where you are. */
@@ -2447,7 +2471,7 @@ function setCoach(step: CoachStep | null) {
               : "";
   $("tut-note").hidden = !note;
   $("tut-note").textContent = note;
-  fitTutNote(false);
+  fitTutNote(true);
   delete $("tut-note").dataset.kind;
   if (note) placeTutNote();
   // each highlight stays about 2 s (a tap moves on sooner)
@@ -2463,7 +2487,7 @@ function setCoach(step: CoachStep | null) {
   syncTutGuide();
 }
 let tutTimer: number | undefined;
-/** The note on one line (shrinking its text to fit), or wrapping as usual. */
+/** The note on one line, shrinking its text to fit (all but the two-line "Good job" message). */
 function fitTutNote(oneLine: boolean) {
   const note = $("tut-note");
   note.classList.toggle("one-line", oneLine);
@@ -2529,8 +2553,9 @@ let dragShowings = 0;
 $("tut-hint").addEventListener("animationiteration", (e) => {
   if (e.target !== e.currentTarget || coachStep !== "drag" || ++dragShowings !== 1) return;
   const note = $("tut-note");
+  if (note.dataset.kind === "off" && !note.hidden) return; // (a turned-down lock-in's note stays)
   note.textContent = t("tutDragCity");
-  fitTutNote(false);
+  fitTutNote(true);
   note.hidden = false;
   placeTutNote();
 });
@@ -2589,8 +2614,8 @@ async function tutorialTooFarOff(center: LngLat): Promise<boolean> {
       : t(ratio < 0.5 ? "tutTooFew" : "tutTooMany", { target: people(puzzle.target) });
     note.dataset.kind = "off";
     note.hidden = false;
-    // the quest note stays on one line (smaller text if it must)
-    fitTutNote(!questOk);
+    // one line (smaller text if it must)
+    fitTutNote(true);
     placeTutNote();
     note.classList.remove("nudge");
     void note.offsetWidth;

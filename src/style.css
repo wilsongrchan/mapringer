@@ -882,7 +882,7 @@ dialog:modal {
 }
 
 /* overlay phases follow the video's clock (main.ts sets data-phase) */
-/* a small copy of the game's hollow, glowing lock ring, bottom right */
+/* a small copy of the game's solid orange Lock in button, bottom right */
 .demo-btn {
   left: auto;
   right: 0;
@@ -891,13 +891,13 @@ dialog:modal {
   padding: 0;
   display: grid;
   place-items: center;
-  border: 6px solid var(--accent);
+  border: none;
   border-radius: 50%;
-  color: var(--accent);
-  text-shadow: 0 0 3px rgba(255, 138, 80, 0.75), 0 0 7px rgba(228, 87, 46, 0.55);
+  background: #cc4520;
+  color: #fff;
   font-size: calc(9.5px * var(--ts));
   font-weight: 800;
-  box-shadow: 0 0 10px rgba(228, 87, 46, 0.55);
+  box-shadow: 0 0 10px rgba(228, 87, 46, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
   transition: transform 0.15s, opacity 0.2s, box-shadow 0.15s;
 }
 
@@ -912,7 +912,7 @@ dialog:modal {
 
 .demo[data-phase="lock"] .demo-btn {
   transform: scale(0.88);
-  box-shadow: 0 0 18px 4px rgba(228, 87, 46, 0.85);
+  box-shadow: 0 0 16px 4px rgba(228, 87, 46, 0.7), 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .demo[data-phase="result"] .demo-btn,
@@ -923,6 +923,24 @@ dialog:modal {
 .demo[data-phase="result"] .demo-result {
   opacity: 1;
   transform: none;
+}
+
+/* step 1 (the opening hold): the ring size and target pulse in the banner */
+.demo[data-phase="rules"] .demo-challenge strong {
+  border-radius: 4px;
+  animation: demo-look 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes demo-look {
+  from { background: rgba(228, 87, 46, 0); }
+  to { background: rgba(228, 87, 46, 0.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo[data-phase="rules"] .demo-challenge strong {
+    animation: none;
+    background: rgba(228, 87, 46, 0.25);
+  }
 }
 
 /* steps light up with the clip */
@@ -2873,10 +2891,6 @@ dialog.stats .friend-title {
   }
 }
 
-.ts-sample {
-  margin: 10px 0 0;
-}
-
 .dev-only {
   margin-top: 16px;
   padding-top: 4px;
@@ -3529,15 +3543,20 @@ body.picking-map .tut-hint {
 }
 
 /* ---- How to play: fits the screen without scrolling ---- */
-/* the scoring key in two columns (the long last line across both) */
+/* the scoring key in two columns, top to bottom: 🎯 🟠 🟡 on the left, ⚪ 🌙 on the right */
 #help-dialog .score-key {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
   column-gap: 12px;
+  align-items: start;
 }
 
-#help-dialog .score-key li:last-child {
-  grid-column: 1 / -1;
+/* (🌙's longer line takes the right column's last two rows, so the left one stays even) */
+#help-dialog .score-key li:nth-child(5) {
+  grid-column: 2;
+  grid-row: 2 / span 2;
 }
 
 #help-dialog .demo-steps {
