@@ -531,12 +531,12 @@ dialog ol {
 
 .gauge-marker.off-left::after {
   content: "◀";
-  right: 14px;
+  right: 12px;
 }
 
 .gauge-marker.off-right::after {
   content: "▶";
-  left: 14px;
+  left: 12px;
 }
 
 .gauge.animate .gauge-marker {
@@ -3360,6 +3360,7 @@ body.picking-map .tut-hint {
   .showing-result .result {
     max-height: calc(100vh - var(--challenge-bottom, 156px) - 28px);
     overflow-y: auto;
+    overflow-x: hidden; /* (never sideways: e.g. the bar's off-scale ▶ reaching into the edge) */
     scrollbar-width: thin;
     box-sizing: border-box;
   }
