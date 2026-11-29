@@ -3863,8 +3863,16 @@ dialog.stats {
   align-items: stretch;
 }
 
+/* the rings sit bare on the card: no box of their own, just the line above the total */
 .day-view .day-summary {
   margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.day-view .day-total {
+  border-top-color: color-mix(in srgb, var(--fg) 14%, transparent);
 }
 
 /* each ring: tap for its result; the one on the map now is marked */
