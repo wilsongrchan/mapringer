@@ -116,7 +116,11 @@ body {
   z-index: 1;
   transform-origin: 50% 50%;
   animation: fade-in 1.2s var(--ease) both;
-  /* zooming in: the shrunk globe grows back to the game's start view (landing.ts) */
+}
+
+/* zooming in: the shrunk globe grows back to the game's start view (landing.ts). Only then:
+   the first sizing (and resizing) is instant, so the globe is small from the start. */
+.landing.zooming .globe {
   transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1);
 }
 
