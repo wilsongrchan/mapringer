@@ -3816,14 +3816,32 @@ dialog {
   margin-top: 14px;
 }
 
-/* three tabs: keep each on one line, a little smaller on phones */
+/* three tabs: each on one line and a little smaller, at every width and text size. The
+   dialog never scrolls sideways: if the tabs still don't fit (very large text), the tab
+   row itself scrolls, with no scrollbar showing */
+dialog.stats {
+  overflow-x: hidden;
+}
+
 .stats-tabs button {
+  flex: none;
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
-  .stats-tabs:has(#tab-board:not([hidden])) {
-    gap: 14px;
-    font-size: 0.86em;
-  }
+.stats-tabs:has(#tab-board:not([hidden])) {
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* shrink with the header so all three always fit (cqi: the header's width) */
+  font-size: min(0.86em, calc(6.4cqi - 5px));
+}
+
+#stats-dialog .dialog-head {
+  container-type: inline-size;
+}
+
+.stats-tabs::-webkit-scrollbar {
+  display: none;
 }
