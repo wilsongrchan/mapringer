@@ -591,3 +591,16 @@ describe("stats", async () => {
     expect(s.average).toBe(180);
   });
 });
+
+describe("leaderboard ranking", async () => {
+  const { rankBoard } = await import("../src/board");
+  const e = (name: string, points: number, finished: number, me = false) => ({ name, points, finished, me, emojis: "", map: null });
+  it("ranks by points, shares ranks on ties, earlier finisher first", () => {
+    const v = rankBoard([e("a", 100, 3), e("b", 200, 5), e("c", 100, 1)]);
+    expect(v.status === "ok" && v.rows.map((r) => `${r.rank}${r.name}`)).toEqual(["1b", "2c", "2a"]);
+  });
+  it("keeps the top rows plus your own", () => {
+    const v = rankBoard([e("a", 3, 0), e("b", 2, 0), e("me", 1, 0, true)], 1);
+    expect(v.status === "ok" && [v.total, v.rows.map((r) => r.name)]).toEqual([3, ["a", "me"]]);
+  });
+});

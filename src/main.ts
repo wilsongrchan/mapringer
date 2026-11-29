@@ -37,6 +37,7 @@ import { renderStats } from "./stats-view";
 import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, pushDayMap, pushResult, sendCode, signInWithGoogle, signOut, startCloud, verifyCode } from "./cloud";
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
+import { renderBoard, type BoardCtx } from "./board-view";
 import { loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -2077,10 +2078,12 @@ function currentStats() {
   return computeStats(loadAllDays(), todaysNumber());
 }
 const statsDialog = $<HTMLDialogElement>("stats-dialog");
-/** The stats dialog, on your stats or (accounts on) the Friends tab. */
-function openStats(tab: "stats" | "friends" = "stats") {
+/** The stats dialog, on your stats or (accounts on) the Friends or Leaderboard tab. */
+type StatsTab = "stats" | "friends" | "board";
+function openStats(tab: StatsTab = "stats") {
   renderStats($("stats-body"), currentStats());
   $("tab-friends").hidden = !friendsPossible();
+  $("tab-board").hidden = !friendsPossible();
   showStatsTab(tab, true);
   if (!statsDialog.open) {
     statsDialog.showModal();
@@ -2088,16 +2091,18 @@ function openStats(tab: "stats" | "friends" = "stats") {
     statsDialog.focus();
   }
 }
-function showStatsTab(tab: "stats" | "friends", fresh = false) {
-  const friends = tab === "friends" && friendsPossible();
-  $("tab-stats").setAttribute("aria-selected", String(!friends));
-  $("tab-friends").setAttribute("aria-selected", String(friends));
-  $("stats-pane").hidden = friends;
-  $("friends-pane").hidden = !friends;
-  if (friends) renderFriends($("friends-pane"), friendsCtx, fresh);
+function showStatsTab(want: StatsTab, fresh = false) {
+  const tab: StatsTab = friendsPossible() ? want : "stats";
+  for (const [k, pane] of [["stats", "stats-pane"], ["friends", "friends-pane"], ["board", "board-pane"]] as const) {
+    $(`tab-${k}`).setAttribute("aria-selected", String(tab === k));
+    $(pane).hidden = tab !== k;
+  }
+  if (tab === "friends") renderFriends($("friends-pane"), friendsCtx, fresh);
+  if (tab === "board") renderBoard($("board-pane"), boardCtx);
 }
 $("tab-stats").addEventListener("click", () => showStatsTab("stats"));
 $("tab-friends").addEventListener("click", () => showStatsTab("friends", true));
+$("tab-board").addEventListener("click", () => showStatsTab("board"));
 $("stats-btn").addEventListener("click", () => openStats());
 $("streak-line").addEventListener("click", () => openStats());
 
@@ -2125,6 +2130,11 @@ const friendsCtx: FriendsCtx = {
     url.searchParams.set("friend", code);
     return url.toString();
   },
+};
+const boardCtx: BoardCtx = {
+  today: todaysNumber(),
+  signIn: () => friendsCtx.signIn(),
+  openFriends: () => showStatsTab("friends", true),
 };
 $("stats-close").addEventListener("click", () => statsDialog.close());
 
@@ -2259,6 +2269,7 @@ onAccount(() => {
   renderAccount();
   if (statsDialog.open) renderStats($("stats-body"), currentStats());
   if (statsDialog.open && !$("friends-pane").hidden) renderFriends($("friends-pane"), friendsCtx, true);
+  if (statsDialog.open && !$("board-pane").hidden) renderBoard($("board-pane"), boardCtx);
   addInvitedFriend();
   if (!$("result-panel").hidden) renderDayEnd(); // (the streak line)
 });

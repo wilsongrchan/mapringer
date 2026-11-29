@@ -5,8 +5,10 @@
  *
  * Today's spots follow the real rule: you see them once you've finished
  * today's three rings in this browser. One friend hides their spots and one
- * hasn't played today, so every case shows up.
+ * hasn't played today, so every case shows up. The leaderboard ranks them and
+ * you, and for the global board about sixty made-up strangers.
  */
+import { rankBoard, type BoardEntry, type BoardView } from "./board";
 import { cleanCode, type AddResult, type Friend, type FriendsApi, type Profile, type TodayView } from "./friends";
 import { accuracy, dayRings, gradeRing, score, todaysNumber, type Stage } from "./puzzle";
 import { questFor } from "./quests";
@@ -62,9 +64,19 @@ function history(seed: number, days: number, playsToday: boolean): Result[] {
   return out;
 }
 
+const STRANGERS = ["Sora", "Ana", "Wei", "Noor", "Jonas", "Lea", "Ravi", "Chloe", "Diego", "Yuki", "Omar", "Ivy"];
+
+/** A finished day as a board entry (null if not all three rings are there). */
+function entry(name: string, rings: Result[], me: boolean, finished: number): BoardEntry | null {
+  if (rings.length < 3) return null;
+  const sorted = [...rings].sort((a, b) => a.stage - b.stage);
+  return { name, me, finished, points: sorted.reduce((n, r) => n + r.points, 0), emojis: sorted.map((r) => r.emoji).join(""), map: sorted[0].map ?? null };
+}
+
 export function fakeFriends(): FriendsApi {
   const me: Profile = { code: "MR7K2Q", name: "" };
   let hidden = false;
+  let offBoard = false;
   const friends: (Friend & { rings: Result[]; hides?: boolean })[] = [
     { id: "f1", name: "Mei", status: "accepted", rings: history(1, 20, true) },
     { id: "f2", name: "Tom", status: "accepted", rings: history(2, 12, true), hides: true },
@@ -111,6 +123,26 @@ export function fakeFriends(): FriendsApi {
     hidden: () => later(hidden),
     async setHidden(h) {
       hidden = h;
+    },
+    async board(scope, day): Promise<BoardView> {
+      const mine = ([0, 1, 2] as Stage[]).map((st) => loadResult(day, st)).filter((r): r is Result => !!r);
+      if (mine.length < 3) return later({ status: "locked" });
+      const entries = [entry(me.name, mine, true, 5e5)];
+      friends.forEach((f, i) => {
+        if (f.status === "accepted") entries.push(entry(f.name, f.rings.filter((r) => r.puzzle === day), false, i * 1e5));
+      });
+      if (scope === "global") {
+        const r = rand(day * 7 + 11);
+        for (let i = 0; i < 60; i++) {
+          const rings = ([0, 1, 2] as Stage[]).map((st) => fakeRing(day, st, r));
+          entries.push(entry(i % 5 === 4 ? "" : `${STRANGERS[i % STRANGERS.length]}${i >= STRANGERS.length ? i : ""}`, rings, false, i * 1e4));
+        }
+      }
+      return later(rankBoard(entries.filter((e): e is BoardEntry => !!e)));
+    },
+    offBoard: () => later(offBoard),
+    async setOffBoard(off) {
+      offBoard = off;
     },
   };
 }

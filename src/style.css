@@ -2375,7 +2375,7 @@ dialog.stats:focus {
 }
 
 /* (only with two tabs: underline the open one) */
-.stats-tabs:has(#tab-friends:not([hidden])) button[aria-selected="true"] {
+.stats-tabs:has(#tab-friends:not([hidden]), #tab-board:not([hidden])) button[aria-selected="true"] {
   box-shadow: inset 0 -2.5px var(--accent);
 }
 
@@ -3715,4 +3715,115 @@ dialog {
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0.18) 55%, rgba(0, 0, 0, 0));
   pointer-events: none;
   z-index: -1;
+}
+
+/* ---- the Leaderboard tab (board-view.ts) ---- */
+/* Friends | Everyone */
+.board-scope {
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.board-scope button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: calc(14px * var(--ts));
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.board-scope button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+
+.board-head {
+  margin: 0 0 4px;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+}
+
+.board-row.me {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.board-rank {
+  flex: none;
+  width: 2.2em;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.board-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.board-name {
+  white-space: nowrap;
+}
+
+.board-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(12.5px * var(--ts));
+  color: var(--muted);
+}
+
+.board-pts {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-pts small {
+  color: var(--muted);
+}
+
+.board-gap {
+  padding: 2px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.board-note {
+  margin: 12px 0 4px;
+}
+
+.board-locked {
+  margin-top: 8px;
+}
+
+.board .friends-share {
+  margin-top: 14px;
+}
+
+/* three tabs: keep each on one line, a little smaller on phones */
+.stats-tabs button {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .stats-tabs:has(#tab-board:not([hidden])) {
+    gap: 14px;
+    font-size: 0.86em;
+  }
 }

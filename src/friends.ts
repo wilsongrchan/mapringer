@@ -14,6 +14,7 @@
  * can be worked on locally.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BoardScope, BoardView } from "./board";
 import { cloudEnabled, currentAccount, signedInClient } from "./cloud";
 import type { Result } from "./storage";
 
@@ -49,6 +50,11 @@ export interface FriendsApi {
   /** Do you keep your spots from friends? */
   hidden(): Promise<boolean>;
   setHidden(hidden: boolean): Promise<void>;
+  /** Today's leaderboard among your friends or everyone (locked until you've finished today's rings). */
+  board(scope: BoardScope, day: number): Promise<BoardView>;
+  /** Have you taken yourself off the global leaderboard? */
+  offBoard(): Promise<boolean>;
+  setOffBoard(off: boolean): Promise<void>;
 }
 
 export const NAME_MAX = 24; // (gamerabbit_profiles.name)
@@ -134,6 +140,16 @@ function cloudFriends(c: SupabaseClient, me: string): FriendsApi {
     },
     async setHidden(hidden) {
       check(await c.from("mapringer_settings").upsert({ hide_rings: hidden, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
+    },
+    async board(scope, day) {
+      return check(await c.rpc("mapringer_board", { today: day, scope })) as BoardView;
+    },
+    async offBoard() {
+      const row = check(await c.from("mapringer_settings").select("hide_board").eq("user_id", me).maybeSingle()) as { hide_board: boolean } | null;
+      return !!row?.hide_board;
+    },
+    async setOffBoard(off) {
+      check(await c.from("mapringer_settings").upsert({ hide_board: off, updated_at: new Date().toISOString() }, { onConflict: "user_id" }));
     },
   };
 }

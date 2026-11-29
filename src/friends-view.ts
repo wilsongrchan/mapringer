@@ -22,24 +22,24 @@ export interface FriendsCtx {
   inviteUrl(code: string): string;
 }
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text?: string) => {
+export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text?: string) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text !== undefined) e.textContent = text;
   return e;
 };
-const button = (text: string, onClick: () => void, cls = "") => {
+export const button = (text: string, onClick: () => void, cls = "") => {
   const b = el("button", cls, text);
   b.type = "button";
   b.addEventListener("click", onClick);
   return b;
 };
-const section = (title: string, ...children: Node[]) => {
+export const section = (title: string, ...children: Node[]) => {
   const s = el("section", "stat-section");
   s.append(el("h3", "", title), ...children);
   return s;
 };
-const nameOf = (f: { name: string }) => f.name || t("friendsNoName");
+export const nameOf = (f: { name: string }) => f.name || t("friendsNoName");
 
 let view: { friend: Friend } | null = null; // null: the list
 let run = 0; // a newer render replaces an older one still loading

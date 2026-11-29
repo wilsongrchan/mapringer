@@ -299,6 +299,7 @@
         <h2 class="stats-tabs" role="tablist">
           <button role="tab" id="tab-stats" aria-selected="true" aria-controls="stats-pane" data-i18n="statsTitle">Your stats</button>
           <button role="tab" id="tab-friends" aria-selected="false" aria-controls="friends-pane" data-i18n="friendsTab" hidden>Friends</button>
+          <button role="tab" id="tab-board" aria-selected="false" aria-controls="board-pane" data-i18n="boardTab" hidden>Leaderboard</button>
         </h2>
         <button class="dialog-x" id="stats-close" data-i18n-label="closeLabel" aria-label="Close">✕</button>
       </div>
@@ -312,6 +313,7 @@
         <div class="dialog-actions"><button id="stats-practice" data-i18n="practice">Practice</button></div>
       </div>
       <div id="friends-pane" class="friends" role="tabpanel" aria-labelledby="tab-friends" hidden></div>
+      <div id="board-pane" class="friends board" role="tabpanel" aria-labelledby="tab-board" hidden></div>
     </dialog>
 
     <!-- Game Rabbit sign-in: Google, or a code sent by email (cloud.ts) -->
