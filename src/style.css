@@ -152,6 +152,26 @@ body {
     rgb(8 9 40 / 0.7) 400px
   );
   will-change: transform;
+  animation: space-breathe 7.3s ease-in-out infinite; /* (subtly, like the landing's glow) */
+}
+
+/* (scale composes with the transform that places it on the globe) */
+@keyframes space-breathe {
+  0%,
+  100% {
+    opacity: 0.86;
+    scale: 1;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.03;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-glow {
+    animation: none;
+  }
 }
 
 .card {
@@ -4405,4 +4425,109 @@ body.landed dialog.map-pick[open] {
   .landing-welcome {
     animation: none;
   }
+}
+
+/* ---- comparing today's rings with a friend's (main.ts enterCompare) ---- */
+.friends-compare {
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* the game's own ring, buttons and results step aside (they come back on the way out) */
+body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-hint, .tut-guide) {
+  display: none !important;
+}
+
+.compare-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--safe-bottom) + 16px);
+  width: min(calc(440px * var(--ts)), calc(100% - 32px));
+  padding: 12px 14px 14px;
+  display: grid;
+  gap: 10px;
+  z-index: 5;
+}
+
+.compare-bar[hidden] {
+  display: none;
+}
+
+.compare-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.compare-back {
+  font-size: calc(15px * var(--ts));
+  text-decoration: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-key {
+  display: flex;
+  gap: 12px;
+  flex-shrink: 1;
+  min-width: 0;
+  font-size: calc(13px * var(--ts));
+  color: var(--muted);
+}
+
+.compare-key > span,
+.compare-rings .me,
+.compare-rings .them {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compare-key > span::before,
+.compare-rings .me::before,
+.compare-rings .them::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e4572e;
+}
+
+.compare-key .them::before,
+.compare-rings .them::before {
+  background: #7b4fd6;
+}
+
+.compare-rings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.compare-rings button {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: calc(13px * var(--ts));
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-rings button strong {
+  font-size: calc(13px * var(--ts));
+}
+
+.compare-rings button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }

@@ -91,7 +91,7 @@
       <!-- (invisible: where the artwork has its globe) -->
       <div class="landing-spot" id="landing-spot"></div>
       <!-- the landing screen's glow, breathing over the artwork (landing-screen.ts) -->
-      <div class="landing-bg landing-glow-layer"><div class="landing-glow"></div></div>
+      <div class="landing-bg landing-glow-layer" id="landing-glow-layer"><div class="landing-glow"></div></div>
       <!-- (the overscroll squeeze scales this layer with the globe, main.ts: the glow bounces with it) -->
       <div class="space-squeeze" id="space-squeeze"><div class="space-glow" id="space-glow"></div></div>
       <!-- the landing screen's globe: a looping video of the satellite globe (shown at once, no tiles
@@ -327,6 +327,15 @@
         </div>
       </div>
     </footer>
+
+    <!-- comparing today's rings with a friend's (main.ts enterCompare): back to the friend, a key, and a button per ring -->
+    <div class="compare-bar card" id="compare-bar" hidden>
+      <div class="compare-top">
+        <button class="link-btn compare-back" id="compare-back">‹ <span id="compare-back-name"></span></button>
+        <span class="compare-key"><span class="me" data-i18n="compareYou">You</span><span class="them" id="compare-them"></span></span>
+      </div>
+      <div class="compare-rings" id="compare-rings" role="group"></div>
+    </div>
 
     <dialog id="help-dialog" class="card" autofocus>
       <div class="dialog-head">

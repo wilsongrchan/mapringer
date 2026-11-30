@@ -39,7 +39,7 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
-import { globeRadiusPx, runLanding } from "./landing-screen";
+import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -178,6 +178,16 @@ preloadPopulation();
 
 let locked: Result | null = results[stage];
 let attempt = 0; // bumps on every reset so stale async work is ignored
+/** Comparing today's rings with a friend's on the map (Friends › a friend › Show on map); see enterCompare. */
+let comparing: {
+  name: string;
+  mine: (Result | null)[];
+  theirs: (Result | null)[];
+  puzzles: Puzzle[];
+  active: Stage;
+  /** what the game was showing, put back on the way out */
+  saved: { stage: Stage; puzzle: Puzzle; quest: Quest | null; locked: Result | null; resultLayout: boolean };
+} | null = null;
 // The player picks one map for the day (asked when the day starts) and plays
 // all three rings on it. Days played before there was a pick keep each ring's
 // old fixed map (ring 1 Easy, ring 2 Standard, ring 3 Hard).
@@ -225,9 +235,11 @@ const landingDone: Promise<void> = LANDING
       // where the game starts, in one move from the landing: the globe spins to Hong Kong (where
       // the game's globe starts, and the tutorial's ring is) while zooming in, all the way down to
       // the ring if there's one to play (the tutorial's, or a day whose map is picked)
+      // (a returning player: the globe just keeps turning as it comes in, and rests wherever it gets
+      // to; only the tutorial needs Hong Kong, its ring's there)
       const home: [number, number] = [114.3, 21.2];
       const ring = !locked && dayMap ? ringZoom() : null;
-      return { center: home, zoom: ring ?? wholeGlobeZoom() };
+      return { center: TUTORIAL ? home : undefined, zoom: ring ?? wholeGlobeZoom() };
     }).then(() => {
       map.setMinZoom(wholeGlobeZoom()); // (the landing let it go below, for its small globe)
     })
@@ -426,7 +438,7 @@ const LINE_QUESTS = new Set<Quest["kind"]>(["equator", "northOfCancer", "southOf
  * a city, flying to a sea): not on the Hard map until the ring is locked in.
  * Finding the place is part of Hard. Latitude / longitude lines always show.
  */
-const showPlaceHints = () => difficulty !== "hard" || !!locked;
+const showPlaceHints = () => difficulty !== "hard" || !!locked || !!comparing;
 
 /** A labelled line all the way round the globe: a parallel (lat) or a meridian (lng). */
 function parallel(lat: number, name: string) {
@@ -638,7 +650,7 @@ function questFocus(): maplibregl.LngLatBounds | null {
   if (!quest) return null;
   const here = map.getCenter().wrap();
   const around = (lng: number, lat: number, km: number) => boundsOf([{ center: { lng, lat }, radiusKm: km }]);
-  const gold = locked ? centerPoints.find((p) => p.kind === "quest") : undefined;
+  const gold = locked && !comparing ? centerPoints.find((p) => p.kind === "quest") : undefined;
   if (gold) return boundsOf([{ center: gold.at, radiusKm: puzzle.radiusKm * 1.6 }]);
   if (!showPlaceHints() && !LINE_QUESTS.has(quest.kind)) return null; // Hard: no flying to the place
   switch (quest.kind) {
@@ -724,7 +736,7 @@ const NO_ZOOM = new Set<Quest["kind"]>(["landlocked", "islandsOnly", "high", "ce
 /** Only quests that have somewhere to show look tappable ("Show on map ›"). */
 function syncQuestGo() {
   const can =
-    !!quest && (centerPoints.some((p) => p.kind === "quest") || (!NO_ZOOM.has(quest.kind) && (showPlaceHints() || LINE_QUESTS.has(quest.kind))));
+    !!quest && ((!comparing && centerPoints.some((p) => p.kind === "quest")) || (!NO_ZOOM.has(quest.kind) && (showPlaceHints() || LINE_QUESTS.has(quest.kind))));
   $("quest").classList.toggle("can-go", can);
   if (can) $("quest").setAttribute("role", "button");
   else $("quest").removeAttribute("role");
@@ -1034,18 +1046,26 @@ function updateRing() {
 let answerData: Feature | typeof EMPTY = EMPTY;
 let questAnswerData: Feature | typeof EMPTY = EMPTY; // a sample ring that does the quest
 let ringData: Feature | typeof EMPTY = EMPTY;
-/** A friend's ring for today (Friends › a friend › Show on map): the circle and a named centre. */
+/**
+ * Comparing today's rings with a friend's (Friends › a friend › Show on map):
+ * every ring both of you placed today, yours orange and theirs purple, each
+ * with a named centre. The ring you're looking at is drawn full strength.
+ */
+type CompareRing = { who: "me" | "friend"; name: string; stage: Stage; at: LngLat; radiusKm: number };
 let friendData: { type: "FeatureCollection"; features: object[] } = EMPTY;
-function setFriendRing(ring: { name: string; at: LngLat; radiusKm: number } | null) {
-  friendData = !ring
-    ? EMPTY
-    : {
-        type: "FeatureCollection",
-        features: [
-          circleFeature(ring.at, ring.radiusKm),
-          { type: "Feature", properties: { name: ring.name }, geometry: { type: "Point", coordinates: [ring.at.lng, ring.at.lat] } },
-        ],
-      };
+function setCompareRings(list: CompareRing[], active: Stage) {
+  friendData = {
+    type: "FeatureCollection",
+    features: list.flatMap((r) => {
+      // (the ring you're on says whose it is; the others just their number, so the globe isn't crowded)
+      const on = r.stage === active;
+      const props = { who: r.who, active: on, label: on ? t("compareMapLabel", { name: r.name, n: r.stage + 1 }) : String(r.stage + 1) };
+      return [
+        { ...circleFeature(r.at, r.radiusKm), properties: props },
+        { type: "Feature", properties: props, geometry: { type: "Point", coordinates: [r.at.lng, r.at.lat] } },
+      ];
+    }),
+  };
   (map.getSource("friend") as maplibregl.GeoJSONSource | undefined)?.setData(friendData as Parameters<maplibregl.GeoJSONSource["setData"]>[0]);
 }
 type PointFC = { type: "FeatureCollection"; features: { type: "Feature"; properties: { kind: string }; geometry: { type: "Point"; coordinates: [number, number] } }[] };
@@ -1166,22 +1186,52 @@ const gameLayers: GameLayers = () => ({
       },
       paint: { "text-color": "#8a6400", "text-halo-color": "rgba(255,255,255,0.95)", "text-halo-width": 1.6 },
     },
-    // a friend's ring (purple), with their name under its centre
-    { id: "friend-line", type: "line", source: "friend", filter: ["==", ["geometry-type"], "Polygon"], paint: { "line-color": COLOR.friend, "line-width": 3 } },
+    // comparing with a friend: your rings orange, theirs purple; the ring you're on full strength
+    {
+      id: "friend-line",
+      type: "line",
+      source: "friend",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: {
+        "line-color": ["match", ["get", "who"], "me", COLOR.ring, COLOR.friend],
+        "line-width": ["case", ["get", "active"], 3, 2],
+        "line-opacity": ["case", ["get", "active"], 1, 0.5],
+      },
+    },
     {
       id: "friend-dot",
       type: "circle",
       source: "friend",
       filter: ["==", ["geometry-type"], "Point"],
-      paint: { "circle-radius": 6, "circle-color": COLOR.friend, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 },
+      paint: {
+        "circle-radius": ["case", ["get", "active"], 6, 4.5],
+        "circle-color": ["match", ["get", "who"], "me", COLOR.ring, COLOR.friend],
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2.5,
+        "circle-opacity": ["case", ["get", "active"], 1, 0.6],
+        "circle-stroke-opacity": ["case", ["get", "active"], 1, 0.6],
+      },
     },
     {
       id: "friend-label",
       type: "symbol",
       source: "friend",
       filter: ["==", ["geometry-type"], "Point"],
-      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-anchor": "top", "text-offset": [0, 0.9] },
-      paint: { "text-color": "#4b2a9e", "text-halo-color": "rgba(255,255,255,0.95)", "text-halo-width": 1.8 },
+      // (yours above its centre, theirs below, so both show when the rings sit together)
+      layout: {
+        "text-field": ["get", "label"],
+        "text-font": ["Noto Sans Bold"],
+        "text-size": 13,
+        "text-anchor": ["match", ["get", "who"], "me", "bottom", "top"] as unknown as maplibregl.DataDrivenPropertyValueSpecification<"top">,
+        "text-offset": ["match", ["get", "who"], "me", ["literal", [0, -0.9]], ["literal", [0, 0.9]]] as unknown as maplibregl.DataDrivenPropertyValueSpecification<[number, number]>,
+        "text-allow-overlap": true,
+      },
+      paint: {
+        "text-color": ["match", ["get", "who"], "me", "#a8361a", "#4b2a9e"],
+        "text-halo-color": "rgba(255,255,255,0.95)",
+        "text-halo-width": 1.8,
+        "text-opacity": ["case", ["get", "active"], 1, 0.7],
+      },
     },
     {
       id: "centers",
@@ -1258,6 +1308,7 @@ function placeSpaceGlow() {
 }
 placeSpaceGlow();
 addEventListener("resize", placeSpaceGlow);
+addEventListener("resize", () => document.body.classList.contains("landing") || placeArt(map));
 
 map.on("movestart", (e) => {
   if (locked || !(e as { originalEvent?: Event }).originalEvent) return;
@@ -1601,6 +1652,7 @@ function setResultLayout(on: boolean) {
 function applyLayoutPadding() {
   if (document.body.classList.contains("landing")) return; // (the landing screen sets its own)
   map.setPadding({ left: sidebar() ? SIDEBAR_PX : 0, top: 0, right: 0, bottom: 0 });
+  placeArt(map); // (the artwork's globe stays behind the map's)
 }
 applyLayoutPadding();
 wide.addEventListener("change", applyLayoutPadding);
@@ -2062,7 +2114,6 @@ async function reviewRing(st: Stage) {
   try {
     setInteractive(false);
     attempt++; // drop the last ring's pending searches
-    setFriendRing(null);
     await revealDone;
     const c = map.project(map.getCenter());
     await rippleTo({ x: c.x, y: c.y }, async () => {
@@ -2116,7 +2167,6 @@ function confetti() {
 /** Back to placing a ring (the current stage's), on the day's map. */
 function resetPlay() {
   attempt++;
-  setFriendRing(null);
   locked = null;
   clearLockAnimation();
   $("result-panel").hidden = true;
@@ -2161,7 +2211,6 @@ async function startRing(st: Stage) {
   try {
     setInteractive(false);
     attempt++; // drop the last ring's pending searches (they'd re-frame the map)
-    setFriendRing(null);
     $("result-panel").hidden = true;
     setChallengeCollapsed(false); // a new ring: show its quest
     setResultLayout(false);
@@ -2269,11 +2318,11 @@ function currentStats() {
 const statsDialog = $<HTMLDialogElement>("stats-dialog");
 /** The stats dialog, on your stats or (accounts on) the Friends or Leaderboard tab. */
 type StatsTab = "stats" | "friends" | "board";
-function openStats(tab: StatsTab = "stats") {
+function openStats(tab: StatsTab = "stats", fresh = true) {
   renderStats($("stats-body"), currentStats());
   $("tab-friends").hidden = !friendsPossible();
   $("tab-board").hidden = !friendsPossible();
-  showStatsTab(tab, true);
+  showStatsTab(tab, fresh);
   if (!statsDialog.open) {
     statsDialog.showModal();
     // (focus the dialog, not its first button: no focus ring on "Your stats" when it opens; Tab still reaches everything)
@@ -2302,15 +2351,9 @@ const friendsCtx: FriendsCtx = {
     openSignIn();
   },
   toast: (msg) => toast(msg),
-  // a friend's ring for today, in purple with their name; it stays until the next ring starts
-  showRing: (name, r) => {
+  compare: (name, rings) => {
     statsDialog.close();
-    const radiusKm = dayRings(r.puzzle)[r.stage].radiusKm;
-    setFriendRing({ name, at: { lng: r.lng, lat: r.lat }, radiusKm });
-    // phones: slide the results shut first, so their ring has the screen
-    const sheetOpen = !wide.matches && !$("result-panel").hidden && !$("result-panel").classList.contains("collapsed");
-    if (sheetOpen) sheet.slide(true, true, false);
-    setTimeout(() => fitRings([{ center: { lng: r.lng, lat: r.lat }, radiusKm: radiusKm * 1.2 }], 1200), sheetOpen ? 360 : 0);
+    enterCompare(name, rings);
   },
   inviteUrl: (code) => {
     const url = new URL(location.href);
@@ -2320,6 +2363,143 @@ const friendsCtx: FriendsCtx = {
     return url.toString();
   },
 };
+// ---- comparing today's rings with a friend's (Friends › a friend › Show on map) ----
+// All six rings at once, yours orange and theirs purple. The challenge card shows
+// the ring you've zoomed in on (its quest and hints too); the bar at the bottom
+// jumps to a ring and goes back to the friend's page. The game's own rings,
+// panels and answers are out of the way meanwhile and come back as they were.
+const COMPARE_HIDDEN_LAYERS = ["ring-fill", "ring-line", "answer-line", "quest-answer-fill", "quest-answer-line", "centers"];
+function setGameRingsShown(on: boolean) {
+  for (const id of COMPARE_HIDDEN_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+}
+
+function compareRings(): CompareRing[] {
+  if (!comparing) return [];
+  const c = comparing;
+  const out: CompareRing[] = [];
+  for (const st of [0, 1, 2] as Stage[]) {
+    const radiusKm = c.puzzles[st].radiusKm;
+    const m = c.mine[st];
+    const f = c.theirs[st];
+    if (m) out.push({ who: "me", name: t("compareYou"), stage: st, at: { lng: m.lng, lat: m.lat }, radiusKm });
+    if (f) out.push({ who: "friend", name: c.name, stage: st, at: { lng: f.lng, lat: f.lat }, radiusKm });
+  }
+  return out;
+}
+
+/**
+ * Frame some of the compared rings, clear of the challenge card and the bar
+ * (a little further out than the fit: on the globe it's only close).
+ */
+function fitCompare(list: CompareRing[], duration: number) {
+  if (!list.length) return;
+  const b = boundsOf(list.map((r) => ({ center: r.at, radiusKm: r.radiusKm * 1.15 })));
+  const cam = map.cameraForBounds(b, {
+    padding: { top: $("challenge").getBoundingClientRect().bottom + 24, bottom: $("compare-bar").offsetHeight + 48, left: 40, right: 40 },
+    maxZoom: 13,
+  });
+  if (cam) map.easeTo({ ...cam, zoom: Math.max(wholeGlobeZoom(), (cam.zoom ?? map.getZoom()) - 0.3), duration });
+}
+
+/** Show ring `st` in the challenge card (its quest and hints) and draw it full strength. */
+function setCompareActive(st: Stage) {
+  if (!comparing) return;
+  comparing.active = st;
+  stage = st;
+  puzzle = comparing.puzzles[st];
+  quest = questOf(puzzle);
+  locked = comparing.mine[st];
+  renderPuzzle();
+  setCompareRings(compareRings(), st);
+  for (const btn of $("compare-rings").querySelectorAll<HTMLButtonElement>("button")) btn.setAttribute("aria-pressed", String(Number(btn.dataset.stage) === st));
+}
+
+function enterCompare(name: string, theirRings: Result[]) {
+  const today = todaysNumber();
+  const puzzles = dayRings(today);
+  const theirs: (Result | null)[] = [null, null, null];
+  for (const r of theirRings) if (r.puzzle === today) theirs[r.stage] = r;
+  const mine = ([0, 1, 2] as Stage[]).map((st) => (day === today && results[st]) || loadResult(today, st));
+  if (!comparing)
+    comparing = {
+      name,
+      mine,
+      theirs,
+      puzzles,
+      active: 0,
+      saved: { stage, puzzle, quest, locked, resultLayout: document.body.classList.contains("showing-result") },
+    };
+  else Object.assign(comparing, { name, mine, theirs, puzzles });
+  document.body.classList.add("comparing");
+  if (comparing.saved.resultLayout) setResultLayout(false);
+  setGameRingsShown(false);
+  // the bar: back to the friend, then a button per ring (your points and theirs)
+  $("compare-back-name").textContent = name;
+  $("compare-back").setAttribute("aria-label", t("compareBackLabel", { name }));
+  $("compare-them").textContent = name;
+  const pts = (r: Result | null) => (r ? fmtPoints(r.points) : "–");
+  $("compare-rings").replaceChildren(
+    ...([0, 1, 2] as Stage[]).map((st) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.stage = String(st);
+      b.innerHTML = `<strong></strong><span class="me"></span><span class="them"></span>`;
+      b.querySelector("strong")!.textContent = t("ringN", { n: st + 1 });
+      b.querySelector(".me")!.textContent = pts(mine[st]);
+      b.querySelector(".them")!.textContent = pts(theirs[st]);
+      b.addEventListener("click", () => {
+        setCompareActive(st);
+        fitCompare(compareRings().filter((r) => r.stage === st), 1200);
+      });
+      return b;
+    }),
+  );
+  $("compare-bar").hidden = false;
+  setCompareActive(0);
+  // all six to start with (zoom in on one and the card follows)
+  requestAnimationFrame(() => fitCompare(compareRings(), 1400));
+}
+
+/** Zoomed in by hand, the card follows the ring nearest the middle of the map. */
+let compareByHand = false;
+map.on("movestart", (e) => (compareByHand = !!e.originalEvent));
+map.on("moveend", () => {
+  if (!comparing || !compareByHand) return;
+  if (map.getZoom() < wholeGlobeZoom() + 1) return; // (the whole globe: keep the ring you were on)
+  const here = map.getCenter().wrap();
+  let best: { st: Stage; d: number } | null = null;
+  for (const r of compareRings()) {
+    const d = haversineKm({ lng: here.lng, lat: here.lat }, r.at);
+    if (!best || d < best.d) best = { st: r.stage, d };
+  }
+  if (best && best.st !== comparing.active) setCompareActive(best.st);
+});
+
+/** Back to the game as it was, and to the friend's page. */
+function exitCompare() {
+  if (!comparing) return;
+  const { saved } = comparing;
+  comparing = null;
+  stage = saved.stage;
+  puzzle = saved.puzzle;
+  quest = saved.quest;
+  locked = saved.locked;
+  friendData = EMPTY;
+  (map.getSource("friend") as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY);
+  setGameRingsShown(true);
+  $("compare-bar").hidden = true;
+  document.body.classList.remove("comparing");
+  renderPuzzle();
+  if (saved.resultLayout) setResultLayout(true);
+  drawOverlay();
+  if (locked) setTimeout(() => fitShown(900), 50);
+  openStats("friends", false); // (the friend's page, not the list)
+}
+$("compare-back").addEventListener("click", exitCompare);
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && comparing && !document.querySelector("dialog[open]")) exitCompare();
+});
+
 const boardCtx: BoardCtx = {
   today: todaysNumber(),
   signIn: () => friendsCtx.signIn(),

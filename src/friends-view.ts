@@ -17,8 +17,8 @@ export interface FriendsCtx {
   today: number;
   signIn(): void;
   toast(msg: string): void;
-  /** Close the dialog and show a friend's ring for today on the map. */
-  showRing(name: string, r: Result): void;
+  /** Close the dialog and compare today's rings on the map: all three of theirs and all three of yours. */
+  compare(name: string, rings: Result[]): void;
   inviteUrl(code: string): string;
 }
 
@@ -255,7 +255,7 @@ async function friendPage(api: FriendsApi, f: Friend, box: HTMLElement, ctx: Fri
   return [head, section(t("friendsToday"), todayBox), section(t("friendsStats"), stats), remove];
 }
 
-/** Where they put today's rings (each with Show on map), or why it's not shown. */
+/** Where they put today's rings (and Show on map, beside yours), or why it's not shown. */
 function todayPart(today: TodayView, name: string, ctx: FriendsCtx): Node {
   if (today.status !== "ok") {
     const key = today.status === "locked" ? "friendsLocked" : today.status === "hidden" ? "friendsHidden" : "friendsNotPlayed";
@@ -275,8 +275,10 @@ function todayPart(today: TodayView, name: string, ctx: FriendsCtx): Node {
     placeName({ lng: r.lng, lat: r.lat })
       .then((p) => (place.textContent = p))
       .catch(() => {});
-    li.append(what, button(t("friendsShowOnMap"), () => ctx.showRing(name, r), "link-btn"));
+    li.append(what);
     list.append(li);
   }
-  return list;
+  const wrap = el("div");
+  wrap.append(list, button(t("friendsShowOnMap"), () => ctx.compare(name, today.rings), "primary friends-compare"));
+  return wrap;
 }

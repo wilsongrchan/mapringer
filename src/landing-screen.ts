@@ -58,6 +58,28 @@ export function globeRadiusPx(map: maplibregl.Map): number {
   return (f * x) / Math.sqrt(1 - x * x);
 }
 
+/**
+ * The artwork's globe (and its painted glow) behind the game's globe (owner, 2026-11-29: on desktop
+ * the results column pushes the globe right, and the art's glow stayed in the middle). A globe's disc
+ * sits at the middle of the map's padded area, wherever it's turned, so only the padding and the
+ * window move it. The art moves there, grown just enough to still cover the window. `f`: how far
+ * (0, the art where the landing has it, to 1).
+ */
+export function placeArt(map: maplibregl.Map, f = 1) {
+  const art = $("space-art");
+  const s = artGlobe();
+  const { left = 0, right = 0, top = 0, bottom = 0 } = map.getPadding();
+  const W = innerWidth, H = innerHeight;
+  const gx = left + (W - left - right) / 2;
+  const gy = top + (H - top - bottom) / 2;
+  const L = art.offsetLeft, T = art.offsetTop, R = L + art.offsetWidth, B = T + art.offsetHeight;
+  const k = Math.max(1, gx / (s.x - L), (W - gx) / (R - s.x), gy / (s.y - T), (H - gy) / (B - s.y));
+  // (both are scaled about the artwork's globe: style.css transform-origin)
+  const transform = `translate(${(gx - s.x) * f}px, ${(gy - s.y) * f}px) scale(${1 + (k - 1) * f})`;
+  art.style.transform = transform;
+  $("landing-glow-layer").style.transform = transform;
+}
+
 /** CSS's cubic-bezier(x1, y1, x2, y2) as an easing function. */
 function bezier(x1: number, y1: number, x2: number, y2: number) {
   const at = (a: number, b: number, t: number) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
@@ -106,6 +128,7 @@ function hideLabels(map: maplibregl.Map): () => void {
  * (where the game starts: the whole globe, or a ring). Settles once it's there.
  */
 export function runLanding(map: maplibregl.Map, returning: boolean, target: () => { center?: [number, number]; zoom: number }): Promise<void> {
+  // (`center`: where to end up; none, it ends where the spin comes to rest)
   const body = document.body;
   body.classList.add("landing");
   $("landing").hidden = false;
@@ -165,9 +188,18 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
       const total = grow + zoomOn;
       const MS = (1400 + 220 * total) * slow;
       const from = map.getCenter();
-      const dLng = (((to.center?.[0] ?? from.lng) - from.lng + 540) % 360) - 180; // (the short way round)
+      // to a given spot (the tutorial's Hong Kong): westward, the way the globe's already turning,
+      // unless that's the long way round by far (turning back reads as the spin stopping)
+      const west = (((from.lng - (to.center?.[0] ?? from.lng)) % 360) + 360) % 360;
+      const dLng = !to.center ? 0 : west <= 200 ? -west : 360 - west;
       const dLat = (to.center?.[1] ?? from.lat) - from.lat;
       const curve = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+      // the globe keeps turning at the video's speed as the move starts (the curve alone starts from
+      // still: the spin stopped, then went again), that turn fading out by the end (t(1-t)²: its
+      // speed at the start is the spin's, and it's gone, still, at the end)
+      const spin = -(360 / (GLOBE_TURN_S * 1000)) * MS; // (degrees of longitude per whole move)
+      // (with no spot to reach, it just keeps turning, slowing to rest: speed spin at the start, 0 at the end)
+      const carry = (t: number) => (to.center ? spin * t * (1 - t) ** 2 : spin * (t - t * t / 2));
       const spot = artGlobe();
       const dx = spot.x - innerWidth / 2, dy = spot.y - innerHeight / 2;
       const layers = [$("map"), $("landing-globe-layer")];
@@ -181,7 +213,8 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
           // (never "none" mid-move: the browser would rebuild the map's layer, a hitch at full size)
           const transform = `translate(${scale < 1 ? dx * (1 - f) : 0}px, ${scale < 1 ? dy * (1 - f) : 0}px) scale(${scale})`;
           for (const el of layers) el.style.transform = transform;
-          map.jumpTo({ zoom: z0 + Math.max(0, z - grow), center: [from.lng + dLng * curve(t), from.lat + dLat * curve(t)] });
+          placeArt(map, f); // (the artwork's globe goes with the map's, to where the game has it)
+          map.jumpTo({ zoom: z0 + Math.max(0, z - grow), center: [from.lng + dLng * curve(t) + carry(t), from.lat + dLat * curve(t)] });
           if (t < 1) requestAnimationFrame(frame);
           else {
             for (const el of layers) el.style.transform = "";
