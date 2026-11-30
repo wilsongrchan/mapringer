@@ -14,10 +14,9 @@
  * map itself zooms on down to it, slowing to rest, at the speed the growing left
  * off. The map only zooms once it's full size, so it's a globe all the way.
  *
- * Until the tap the map is covered by a looping video of the same satellite globe
- * (public/landing/globe.mp4: scripts/render_landing_globe.mjs), so a globe is
- * there at once instead of tiles streaming in; the map turns in step with it
- * underneath and takes over at the same spot.
+ * It's the one globe from the page opening to the game (owner, 2026-11-29: not a video
+ * or picture of one swapped for the map, which always showed as an overlay). It fades
+ * in once its first tiles are in, so it's never a grey globe filling in, then turns.
  */
 import type * as maplibregl from "maplibre-gl";
 import { t } from "./i18n";
@@ -25,12 +24,13 @@ import { t } from "./i18n";
 const $ = (id: string) => document.getElementById(id)!;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// the globe video: one westward turn in GLOBE_TURN_S seconds from GLOBE_START_LNG, its globe
-// GLOBE_FILL of the frame's width (scripts/render_landing_globe.mjs: keep in sync)
+// the globe turns westward, once in GLOBE_TURN_S seconds, from GLOBE_START_LNG
 const GLOBE_TURN_S = 36;
 const GLOBE_START_LNG = 114.3;
-const GLOBE_FILL = 352 / 360;
-const LAT = 21.2; // (the video's tilt, and the game's start view's)
+const LAT = 21.2; // (the game's start view's)
+const FADE_IN = 300; // (ms: the globe fading in, once its imagery's in: quick, it should just be there)
+const SPIN_UP = 1200; // (ms: then it starts to turn, gently)
+const LOAD_WAIT = 4000; // (ms: at most; slow tiles fill in after)
 
 /** Where the artwork has its globe (style.css .landing-spot): its centre and radius, in CSS px. */
 export function artGlobe() {
@@ -100,27 +100,12 @@ export function placeArt(map: maplibregl.Map, f = 1, zoom = (artZoom ??= gameArt
 }
 
 /**
- * The video's perspective: its frames were drawn (dev/globe-frames.html) in a 360 px box with the
- * globe GLOBE_FILL of it, so the camera was close (1.5 × 360 px away) and you see less of the sphere
- * than the game's camera shows (owner: the globe "twitched inwards" as the map took over). While
- * landing, the map's field of view is widened to see the globe just as the video does, and going in
- * eases it back to the game's: `x` is the sine of the globe's angular radius, which sets how it looks.
- */
-const VIDEO_Q = GLOBE_FILL / 3; // (radius / camera distance: 176 / 540)
-const VIDEO_X = VIDEO_Q / Math.sqrt(1 + VIDEO_Q * VIDEO_Q);
-function videoFov(map: maplibregl.Map) {
-  const R = sphere(map.getZoom(), map.getCenter().lat);
-  const f = (R * (1 - VIDEO_X)) / VIDEO_X; // (the camera distance that sees the globe as the video does)
-  return (2 * Math.atan((0.5 * map.getContainer().clientHeight) / f) * 180) / Math.PI;
-}
-
-/**
  * The landing's clock (runLanding): T, ms since the page opened. The dev preview's time bar
  * (dev/phone.html) can stop it, play it, or drag it anywhere from the first paint to the end of the
  * zoom (window.__landing).
  */
 const WELCOME_HOLD = 1400; // (Welcome back shows this long before going in)
-const clock = { T: 0, paused: false, scrubbed: false, welcomeAt: Infinity, zoomAt: Infinity, end: Infinity };
+const clock = { T: 0, paused: false, scrubbed: false, welcomeAt: Infinity, zoomAt: Infinity, readyAt: Infinity, end: Infinity };
 if (import.meta.env.DEV) {
   (window as unknown as { __landing: object }).__landing = {
     play: () => (clock.paused = false),
@@ -191,36 +176,22 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   $("landing").hidden = false;
   const showLabels = hideLabels(map);
 
-  // the map's globe, seen as the video sees it, shrunk to the artwork's (its size, where it has it);
-  // the video's the same
-  const gameFov = map.getVerticalFieldOfView();
+  // the map's globe, shrunk to the artwork's (its size, where it has it)
   const fit = () => {
-    map.setVerticalFieldOfView(videoFov(map));
     const a = artGlobe();
     const r = globeRadiusPx(map);
     const shrunk = a.r / r;
     const transform = `translate(${a.x - innerWidth / 2}px, ${a.y - innerHeight / 2}px) scale(${shrunk})`;
     $("map").style.transform = transform;
-    $("landing-globe-layer").style.transform = transform;
-    const v = $("landing-globe");
-    v.style.width = `${(2 * r) / GLOBE_FILL}px`;
-    v.style.left = `${innerWidth / 2}px`;
-    v.style.top = `${innerHeight / 2}px`;
   };
   fit();
   map.once("load", fit); // (again once the map's up)
   addEventListener("resize", fit);
 
-  // the video: its first frame at once (the poster), then the loop
-  const video = $("landing-globe") as HTMLVideoElement;
-  video.poster = "landing/globe.jpg";
-  video.src = "landing/globe.mp4";
-  video.preload = "auto";
-  if (!still()) video.play().catch(() => {}); // (reduced motion: the still globe)
 
   // MapLibre's atmosphere, the haze round the globe (difficulty.ts globe(): "atmosphere-blend"): none
-  // while the video shows (it's masked to the disc), then faded in with the zoom, not switched on
-  // as the map takes over (owner, 2026-11-29). `k`: 0 none … 1 the style's own.
+  // on the landing's small globe (the artwork's globe has none), then faded in with the zoom, not
+  // switched on (owner, 2026-11-29). `k`: 0 none … 1 the style's own.
   // (the style's own is by zoom, 1 at the whole-globe view, where the growing ends: put back then)
   let sky: maplibregl.SkySpecification | undefined;
   let hazy = -1;
@@ -251,17 +222,26 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   clock.zoomAt = zoomAt;
   clock.end = Infinity;
 
-  // the video's turn: where it is, by the clock (the video plays on its own; when scrubbing, it's set)
-  let videoFrom = clock.T; // (T when it started playing)
-  video.addEventListener("playing", () => (videoFrom = clock.T - video.currentTime * 1000), { once: true });
-  const videoLng = () => GLOBE_START_LNG - (360 * (video.currentTime % GLOBE_TURN_S)) / GLOBE_TURN_S;
+  // the map's ready once its first tiles are in (readyAt): it fades in, then turns, speeding up
+  // gently to its pace. Where it's turned to, and how fast, by the clock:
+  let readyAt = Infinity;
+  const speed = still() ? 0 : 360 / (GLOBE_TURN_S * 1000); // (degrees per ms; reduced motion: still)
+  const turned = (T: number) => {
+    const s = T - readyAt - FADE_IN;
+    return s <= 0 ? 0 : speed * (s < SPIN_UP ? (s * s) / (2 * SPIN_UP) : s - SPIN_UP / 2);
+  };
+  const turnSpeed = (T: number) => Math.max(0, Math.min(1, (T - readyAt - FADE_IN) / SPIN_UP)) * speed;
+  const lngAt = (T: number) => GLOBE_START_LNG - turned(T);
+  /** The zoom starts at zoomAt, but not before the globe's showing (a slow load: Welcome back waits). */
+  const zoomStart = () => Math.max(zoomAt, readyAt + FADE_IN);
 
   type Zoom = { MS: number; draw: (ms: number) => void };
   let zoom: Zoom | null = null;
-  /** The zoom in, worked out as it starts: from where the video's globe is now to target()'s camera. */
+  /** The zoom in, worked out as it starts: from where the globe's turned to now, to target()'s camera. */
   const planZoom = (): Zoom => {
     removeEventListener("resize", fit);
-    map.setCenter([videoLng(), lat]); // (the map takes over exactly where the video is)
+    const startT = zoomStart();
+    map.setCenter([lngAt(startT), lat]);
     haze(0);
     const to = target();
     const slow = import.meta.env.DEV && new URLSearchParams(location.search).has("landingslow") ? 6 : 1; // (dev: to check it frame by frame)
@@ -270,9 +250,7 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
     // there's one to play), turning on the way.
     const spot = artGlobe();
     const z0 = map.getZoom();
-    const fov0 = map.getVerticalFieldOfView(); // (the video's view: eased back to the game's as it grows)
-    const rEnd = globeRadiusPx(map, z0, gameFov); // (the globe's size at the end of the growing)
-    const rVideo = globeRadiusPx(map, z0, fov0); // (the video's globe, at the size fit() gave it)
+    const rEnd = globeRadiusPx(map, z0); // (the globe's size at the end of the growing)
     const grow = Math.log2(rEnd / spot.r);
     const zoomOn = Math.max(0, to.zoom - z0);
     const total = grow + zoomOn;
@@ -284,10 +262,10 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
     const dLng = !to.center ? 0 : west <= 200 ? -west : 360 - west;
     const dLat = (to.center?.[1] ?? from.lat) - from.lat;
     const curve = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-    // the globe keeps turning at the video's speed as the move starts (the curve alone starts from
-    // still: the spin stopped, then went again), that turn fading out by the end (t(1-t)²: its
-    // speed at the start is the spin's, and it's gone, still, at the end)
-    const spin = -(360 / (GLOBE_TURN_S * 1000)) * MS; // (degrees of longitude per whole move)
+    // the globe keeps turning at its pace as the move starts (the curve alone starts from still: the
+    // spin stopped, then went again), that turn fading out by the end (t(1-t)²: its speed at the
+    // start is the spin's, and it's gone, still, at the end)
+    const spin = -turnSpeed(startT) * MS; // (degrees of longitude per whole move)
     // (with no spot to reach, it just keeps turning, slowing to rest: speed spin at the start, 0 at the end)
     const carry = (t: number) => (to.center ? spin * t * (1 - t) ** 2 : spin * (t - (t * t) / 2));
     const dx = spot.x - innerWidth / 2, dy = spot.y - innerHeight / 2;
@@ -296,30 +274,21 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
       MS,
       draw: (ms) => {
         const t = Math.min(1, ms / MS);
-        // the map fades in over the video in the first half second (both growing together), then
-        // the video goes; the logo and Welcome back fade and sink away
-        $("map").style.opacity = String(0.01 + 0.99 * ease(Math.min(1, ms / 450)));
-        $("landing-globe-layer").style.visibility = ms < 500 ? "" : "hidden";
+        // the logo and Welcome back fade and sink away
         const m = ease(Math.min(1, ms / 600));
         mark.style.transition = "none";
         mark.style.opacity = String(1 - m);
         mark.style.transform = `translateX(-50%) translateY(${10 * m}px) scale(${1 - 0.06 * m})`;
         const z = curve(t) * total; // (how far along, in zoom levels)
         const zg = Math.min(z, grow); // (of which growing)
-        // the globe grows from the artwork's to full size (`rho`, its radius on screen), its view
-        // easing from the video's to the game's; the map's CSS shrink makes up the difference
-        const fov = fov0 + (gameFov - fov0) * (grow > 0 ? zg / grow : 1);
-        map.setVerticalFieldOfView(fov);
+        // the globe grows from the artwork's to full size (`rho`, its radius on screen): the map's
+        // CSS shrink, undone
         const rho = spot.r * 2 ** zg;
-        const scale = z < grow ? rho / globeRadiusPx(map, z0, fov) : 1;
+        const scale = z < grow ? rho / rEnd : 1;
         const f = rEnd > spot.r ? (rho - spot.r) / (rEnd - spot.r) : 1; // (the centre moves to the middle as it grows)
-        haze(z < grow ? Math.round(f * 100) / 100 : 1); // (the atmosphere fades in as it grows: the video has none)
+        haze(z < grow ? Math.round(f * 100) / 100 : 1); // (the atmosphere fades in as it grows)
         // (never "none" mid-move: the browser would rebuild the map's layer, a hitch at full size)
-        const at = `translate(${dx * (1 - f)}px, ${dy * (1 - f)}px)`;
-        $("map").style.transform = `${at} scale(${scale})`;
-        // the video's globe the same size as the map's as they cross (the map's view changes as it
-        // grows, the video's doesn't: with one scale for both, two globes showed, out of step)
-        $("landing-globe-layer").style.transform = `${at} scale(${rho / rVideo})`;
+        $("map").style.transform = `translate(${dx * (1 - f)}px, ${dy * (1 - f)}px) scale(${scale})`;
         // (the artwork's globe goes with the map's, to where the game has it, zooming in with it)
         placeArt(map, f, 2 ** (ART_DEPTH * zg));
         map.jumpTo({ zoom: z0 + Math.max(0, z - grow), center: [from.lng + dLng * curve(t) + carry(t), from.lat + dLat * curve(t)] });
@@ -331,9 +300,8 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   const unZoom = () => {
     zoom = null;
     body.classList.remove("landing-zoom");
-    for (const el of [$("map"), $("landing-globe-layer"), mark]) el.removeAttribute("style");
+    for (const el of [$("map"), mark]) el.removeAttribute("style");
     $("space-art").style.transform = $("space-art-wide").style.transform = "";
-    if (!still()) video.play().catch(() => {});
     fit();
     addEventListener("resize", fit);
     haze(0);
@@ -358,9 +326,8 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
 
   return new Promise<void>((done) => {
     const finish = () => {
-      for (const el of [$("map"), $("landing-globe-layer")]) el.style.transform = "";
+      $("map").style.transform = "";
       $("map").style.opacity = "";
-      map.setVerticalFieldOfView(gameFov);
       haze(1);
       // the labels come back once it's still (restyling every label layer mid-move would make it hitch)
       showLabels();
@@ -368,29 +335,23 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
       body.classList.add("landed"); // (style.css: the game's UI fades in)
       $("landing").hidden = true;
       mark.removeAttribute("style");
-      video.pause();
-      video.removeAttribute("src");
-      video.load(); // (lets the video go)
       if (clock.scrubbed) for (const a of document.getAnimations()) a.play(); // (dev: the game's own run on)
       setTimeout(() => body.classList.remove("landed"), 900);
       clock.end = clock.T;
       done();
     };
 
+    const T0 = clock.T;
     let last = performance.now();
     const tick = (now: number) => {
       if (!clock.paused) clock.T += now - last;
       last = now;
       const T = clock.T;
-      if (clock.scrubbed) {
-        syncAnimations();
-        // the video at the clock's moment (paused: it's set, not played)
-        if (T < zoomAt) {
-          const at = Math.max(0, (T - videoFrom) / 1000) % GLOBE_TURN_S;
-          if (clock.paused || Math.abs(video.currentTime - at) > 0.25) video.currentTime = at;
-          if (clock.paused) video.pause();
-          else if (video.paused && !still()) video.play().catch(() => {});
-        }
+      if (clock.scrubbed) syncAnimations();
+      // the globe's imagery in (main.ts starts it with the map: difficulty.ts satelliteFirstStyle),
+      // or waited long enough: it fades in
+      if (readyAt === Infinity && ((map.getSource("mr-satellite") && map.isSourceLoaded("mr-satellite")) || T - T0 > LOAD_WAIT)) {
+        readyAt = clock.readyAt = T;
       }
       // Welcome back, once the logo's there
       if (returning) {
@@ -399,16 +360,22 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
           welcome.hidden = false;
         } else if (T < welcomeAt && !welcome.hidden) welcome.hidden = true;
       }
-      if (T < zoomAt) {
+      const start = zoomStart();
+      if (T < start) {
         if (zoom) unZoom();
-        map.setCenter([videoLng(), lat]); // (the map turns with the video underneath: its tiles in by the tap)
+        // the globe fades in once it's ready, then turns
+        const shown = Math.max(0, Math.min(1, (T - readyAt) / FADE_IN));
+        $("map").style.opacity = String(0.01 + 0.99 * shown * shown * (3 - 2 * shown));
+        map.setCenter([lngAt(T), lat]);
       } else {
         if (!zoom) {
           zoom = planZoom();
+          $("map").style.opacity = "1";
           body.classList.add("landing-zoom"); // (style.css: no more taps on the landing)
-          clock.end = zoomAt + zoom.MS;
+          clock.zoomAt = start;
+          clock.end = start + zoom.MS;
         }
-        zoom.draw(T - zoomAt);
+        zoom.draw(T - start);
         if (T >= clock.end && !clock.paused) return finish();
       }
       requestAnimationFrame(tick);

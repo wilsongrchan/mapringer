@@ -39,17 +39,30 @@ function satellite(style: StyleSpec): StyleSpec {
     });
   return {
     ...style,
-    sources: {
-      ...style.sources,
-      "mr-satellite": {
-        type: "raster",
-        tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-        tileSize: 256,
-        maxzoom: 18,
-        attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
-      },
-    },
+    sources: { ...style.sources, "mr-satellite": { ...SATELLITE } },
     layers: [{ id: "mr-satellite", type: "raster", source: "mr-satellite" }, ...labels],
+  };
+}
+
+const SATELLITE: maplibregl.RasterSourceSpecification = {
+  type: "raster",
+  tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+  tileSize: 256,
+  maxzoom: 18,
+  attribution: "Imagery © Esri, Maxar, Earthstar Geographics",
+};
+
+/**
+ * The satellite imagery alone, as the map's very first style (the landing screen, main.ts): its
+ * tiles start at once, not after the full style's been fetched, so the landing's globe is there
+ * straight away (owner, 2026-11-29). The Easy style then swaps in round it (same source: kept).
+ */
+export function satelliteFirstStyle(): StyleSpec {
+  return {
+    version: 8,
+    sources: { "mr-satellite": { ...SATELLITE } },
+    layers: [{ id: "mr-satellite", type: "raster", source: "mr-satellite" }],
+    projection: GLOBE,
   };
 }
 

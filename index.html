@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!-- (the landing's globe: its satellite imagery, connected to from the start) -->
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#262a9b" />
@@ -95,12 +97,6 @@
       <div class="landing-spot" id="landing-spot"></div>
       <!-- (the overscroll squeeze scales this layer with the globe, main.ts: the glow bounces with it) -->
       <div class="space-squeeze" id="space-squeeze"><div class="space-glow" id="space-glow"></div></div>
-      <!-- the landing screen's globe: a looping video of the satellite globe (shown at once, no tiles
-           streaming in), in a layer shrunk and zoomed exactly like the map, which takes over going in.
-           (scripts/render_landing_globe.mjs; landing-screen.ts loads it only for the landing) -->
-      <div class="landing-globe-layer" id="landing-globe-layer">
-        <video class="landing-globe" id="landing-globe" muted loop playsinline preload="none" aria-hidden="true"></video>
-      </div>
     </div>
     <div id="map"></div>
     <canvas class="reveal-snap" id="reveal-snap" hidden aria-hidden="true"></canvas>

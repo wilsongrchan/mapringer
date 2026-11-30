@@ -6,7 +6,7 @@ import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import "./style.css";
 import { applyStaticText, LANG, people, switchLanguage, t } from "./i18n";
 import { findClosestAnswer, MATCH_ACCURACY, type AnswerResult } from "./answer";
-import { applyMapStyle, applyRevealStyle, DIFFICULTIES, GLOBE, prefetchStyles, type Difficulty, type GameLayers } from "./difficulty";
+import { applyMapStyle, applyRevealStyle, DIFFICULTIES, GLOBE, prefetchStyles, satelliteFirstStyle, type Difficulty, type GameLayers } from "./difficulty";
 import { circleRing, haversineKm, type LngLat } from "./geo";
 import { coords, placeName } from "./places";
 import { CITIES } from "./cities";
@@ -216,7 +216,8 @@ const START_RING_PX = 28;
 
 const map = new maplibregl.Map({
   container: "map",
-  style: { version: 8, sources: {}, layers: [], projection: GLOBE },
+  // (the landing: the satellite imagery from the first moment, so its globe's there at once)
+  style: LANDING ? satelliteFirstStyle() : { version: 8, sources: {}, layers: [], projection: GLOBE },
   // (the South China Sea, just south of Hong Kong: zoomed in, there's a big city right there)
   center: carried?.camera.center ?? [114.3, 21.2],
   zoom: carried?.camera.zoom ?? wholeGlobeZoom(),

@@ -195,11 +195,11 @@ body {
   will-change: transform;
 }
 
-/* the breath (owner, 2026-11-29): a corona, light streaming off the globe's edge, like the sun's
-   round the moon in an eclipse. Soft patches attached to the rim (no gap: a band set off from it
-   left a ring of shadow), uneven, in two sets that drift round the globe opposite ways and breathe
-   on their own rhythms, so it's never one even ring. The rim's own glow stays still (swelling, it
-   looked like oozing). In the globe's 50 px radius, like .space-glow. (Owner: twice too faint at first.) */
+/* the breath (owner, 2026-11-29): light breathing out from the globe, in rings round the Earth's
+   centre, attached to its rim (a band set off from it left a ring of shadow), brighter on some sides
+   than others (a fixed, gentle unevenness: patches turning round it looked like spotlights). Two rings,
+   breathing on their own rhythms, so how it leans changes as they breathe. The rim's own glow stays
+   still (swelling, it looked like oozing). In the globe's 50 px radius, like .space-glow. */
 .space-glow::before,
 .space-glow::after {
   content: "";
@@ -209,30 +209,31 @@ body {
 }
 
 .space-glow::before {
-  background:
-    radial-gradient(circle 34px at calc(50% + 55.1px) calc(50% - 14.8px), rgb(222 194 250 / 0.6), rgb(196 170 242 / 0.30) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 42px at calc(50% - 9.9px) calc(50% - 56.1px), rgb(222 194 250 / 0.45), rgb(196 170 242 / 0.23) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 28px at calc(50% - 56.1px) calc(50% - 9.9px), rgb(222 194 250 / 0.55), rgb(196 170 242 / 0.28) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 44px at calc(50% - 32.7px) calc(50% + 46.7px), rgb(222 194 250 / 0.42), rgb(196 170 242 / 0.21) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 32px at calc(50% + 32.7px) calc(50% + 46.7px), rgb(222 194 250 / 0.58), rgb(196 170 242 / 0.29) 45%, rgb(160 145 230 / 0) 100%);
-  animation:
-    corona-turn 96s linear infinite,
-    corona-breathe 7.3s ease-in-out infinite;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(222 194 250 / 0) 47px,
+    rgb(222 194 250 / 0.55) 51px,
+    rgb(196 170 242 / 0.3) 59px,
+    rgb(170 150 232 / 0.12) 70px,
+    rgb(150 140 225 / 0) 84px
+  );
+  -webkit-mask-image: conic-gradient(from 20deg, #000, rgb(0 0 0 / 0.45) 25%, #000 48%, rgb(0 0 0 / 0.6) 72%, #000);
+  mask-image: conic-gradient(from 20deg, #000, rgb(0 0 0 / 0.45) 25%, #000 48%, rgb(0 0 0 / 0.6) 72%, #000);
+  animation: corona-breathe 7.3s ease-in-out infinite;
 }
 
 .space-glow::after {
-  background:
-    radial-gradient(circle 38px at calc(50% + 32.7px) calc(50% - 46.7px), rgb(222 194 250 / 0.5), rgb(196 170 242 / 0.25) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 30px at calc(50% - 43.7px) calc(50% - 36.6px), rgb(222 194 250 / 0.42), rgb(196 170 242 / 0.21) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 36px at calc(50% - 53.6px) calc(50% + 19.5px), rgb(222 194 250 / 0.55), rgb(196 170 242 / 0.28) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 34px at calc(50% + 5.0px) calc(50% + 56.8px), rgb(222 194 250 / 0.46), rgb(196 170 242 / 0.23) 45%, rgb(160 145 230 / 0) 100%);
-  animation:
-    corona-turn 131s linear infinite reverse,
-    corona-breathe 9.1s ease-in-out -3.2s infinite;
-}
-
-@keyframes corona-turn {
-  to { rotate: 360deg; }
+  background: radial-gradient(
+    circle closest-side,
+    rgb(216 190 248 / 0) 48px,
+    rgb(216 190 248 / 0.4) 52px,
+    rgb(190 168 240 / 0.22) 64px,
+    rgb(165 150 230 / 0.08) 80px,
+    rgb(150 140 225 / 0) 96px
+  );
+  -webkit-mask-image: conic-gradient(from 200deg, #000, rgb(0 0 0 / 0.35) 30%, rgb(0 0 0 / 0.85) 55%, rgb(0 0 0 / 0.4) 80%, #000);
+  mask-image: conic-gradient(from 200deg, #000, rgb(0 0 0 / 0.35) 30%, rgb(0 0 0 / 0.85) 55%, rgb(0 0 0 / 0.4) 80%, #000);
+  animation: corona-breathe 9.1s ease-in-out -3.2s infinite;
 }
 
 @keyframes corona-breathe {
@@ -4220,33 +4221,9 @@ body.landing .space-squeeze {
   transition: none;
 }
 
-/* the landing's globe: a looping video of the satellite globe over the map's own (landing-screen.ts
-   puts it on the artwork's globe), masked to the globe's disc (the frames are on black). At the
-   tap the map, turned to the same spot underneath, takes over: the video simply goes. */
-.landing-globe-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-body:not(.landing) .landing-globe-layer {
-  display: none;
-}
-
-/* (going in, the map fades in over the video, both growing together, then the video goes; the
-   mark fades and sinks: landing-screen.ts, by the landing's clock. Swapped at once, the map's
-   globe, a touch darker and crisper than the video's, looked like a second globe dropped on top.) */
-
-.landing-globe {
-  position: absolute;
-  translate: -50% -50%;
-  /* (its globe is 352 of the frame's 360 px: the disc's edge at 97.8% of half the width) */
-  -webkit-mask-image: radial-gradient(circle closest-side, #000 96.9%, transparent 97.6%);
-  mask-image: radial-gradient(circle closest-side, #000 96.9%, transparent 97.6%);
-}
-
-/* (the map's under the video, drawn all along at an invisible 1%: at 0 the browser skips drawing
-   it, and showing it as the zoom starts cost a 50 ms frame, a stutter) */
+/* the landing's globe is the map itself, the one globe from the page opening to the game: drawn
+   all along (at an invisible 1% till its first tiles are in: at 0 the browser skips drawing it, and
+   first showing it costs a slow frame), then faded in by landing-screen.ts, by the landing's clock */
 body.landing:not(.landing-zoom) #map {
   opacity: 0.01;
 }
