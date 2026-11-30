@@ -147,6 +147,11 @@ body {
   body.art-wide .space-art-wide {
     opacity: 1;
   }
+
+  .space-art-wide > .landing-glow {
+    --gx: calc(var(--wide-gx) * var(--lp));
+    --gy: calc(var(--wide-gy) * var(--lp));
+  }
 }
 
 /* where the artwork has its globe (landing-screen.ts and placeSpaceGlow read it) */
@@ -4201,10 +4206,13 @@ body.landing .space-squeeze {
   pointer-events: none;
 }
 
-body:not(.landing) .landing-globe-layer,
-body.landing-zoom .landing-globe-layer {
+body:not(.landing) .landing-globe-layer {
   display: none;
 }
+
+/* (going in, the map fades in over the video, both growing together, then the video goes; the
+   mark fades and sinks: landing-screen.ts, by the landing's clock. Swapped at once, the map's
+   globe, a touch darker and crisper than the video's, looked like a second globe dropped on top.) */
 
 .landing-globe {
   position: absolute;
@@ -4220,6 +4228,7 @@ body.landing:not(.landing-zoom) #map {
   opacity: 0.01;
 }
 
+
 /* MapLibre's credits button: hidden while landing */
 #map .maplibregl-control-container {
   transition: opacity 0.6s ease;
@@ -4230,23 +4239,18 @@ body.landing #map .maplibregl-control-container {
 }
 
 /* ---- the breathing glow: light that swells and settles over the artwork's own glow, centred
-   on its globe ---- */
-.landing-glow-layer {
+   on its globe. Inside the artwork's layer (.space-art, and the wide one), so it always blends
+   with the art and moves with it: in a layer of its own, moving it isolated the blend, and the
+   glow jumped as the zoom began (owner, 2026-11-29). ---- */
+.landing-glow {
+  --gx: calc(var(--art-gx) * var(--lp));
+  --gy: calc(var(--art-gy) * var(--lp));
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transform-origin:
-    calc(50% + (var(--art-gx) - var(--art-w) / 2) * var(--lp))
-    calc(50% + (var(--art-gy) - var(--art-h) / 2) * var(--lp));
-}
-
-.landing-glow {
-  position: absolute;
-  inset: 0;
-  transform-origin: inherit;
+  transform-origin: var(--gx) var(--gy);
   background: radial-gradient(
-    circle calc(731 * var(--lp))
-      at calc(50% + (var(--art-gx) - var(--art-w) / 2) * var(--lp)) calc(50% + (var(--art-gy) - var(--art-h) / 2) * var(--lp)),
+    circle calc(731 * var(--lp)) at var(--gx) var(--gy),
     rgb(236 196 236 / 0.55),
     rgb(190 150 220 / 0.28) 30%,
     rgb(120 110 210 / 0.1) 62%,
@@ -4437,10 +4441,7 @@ body.landing-returning :is(.lk-ring, .lk-glyph) {
 }
 
 /* (and the mark falls back and fades) */
-body.landing-zoom .landing-mark {
-  opacity: 0;
-  transform: translateX(-50%) translateY(10px) scale(0.94);
-}
+/* (going in, the mark fades and sinks away: landing-screen.ts, by the landing's clock) */
 
 /* landed: the game's UI fades in (once), and the map picker rises in gently */
 /* (not the map's snapshot, .reveal-snap: it must cover the map at once while the map changes underneath) */

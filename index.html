@@ -87,13 +87,12 @@
       </defs>
     </svg>
     <div class="space" aria-hidden="true">
-      <div class="space-art" id="space-art"></div>
+      <!-- (the landing's breathing glow is inside the artwork, blending with it: landing-screen.ts) -->
+      <div class="space-art" id="space-art"><div class="landing-glow"></div></div>
       <!-- (wide screens: the big artboard, behind a globe the results column pushes aside) -->
-      <div class="space-art-wide" id="space-art-wide"></div>
+      <div class="space-art-wide" id="space-art-wide"><div class="landing-glow"></div></div>
       <!-- (invisible: where the artwork has its globe) -->
       <div class="landing-spot" id="landing-spot"></div>
-      <!-- the landing screen's glow, breathing over the artwork (landing-screen.ts) -->
-      <div class="landing-bg landing-glow-layer" id="landing-glow-layer"><div class="landing-glow"></div></div>
       <!-- (the overscroll squeeze scales this layer with the globe, main.ts: the glow bounces with it) -->
       <div class="space-squeeze" id="space-squeeze"><div class="space-glow" id="space-glow"></div></div>
       <!-- the landing screen's globe: a looping video of the satellite globe (shown at once, no tiles

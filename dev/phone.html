@@ -104,14 +104,15 @@
   <div class="group"><span>Quest</span><select id="quests"></select></div>
   <span class="status-line" id="view-status"></span>
 </div>
-<!-- the landing's zoom in, frame by frame (landing-screen.ts window.__landing): hold it at the start,
-     play or pause it, or drag through it, in every screen at once -->
+<!-- the whole landing, frame by frame, from the first paint to the end of the zoom in (landing-screen.ts
+     window.__landing, its one clock): hold it at the start, play or pause it, or drag through it, in
+     every screen at once -->
 <div class="bar views">
-  <div class="group"><span>Landing zoom</span>
-    <label class="chip" title="Each Landing view stops as the zoom starts (Welcome back, or after Play now), until you press Play or drag"><input type="checkbox" id="lz-hold"> Hold at start</label>
+  <div class="group"><span>Landing</span>
+    <label class="chip" title="Each Landing view stops at its very start, until you press Play or drag"><input type="checkbox" id="lz-hold"> Hold at start</label>
     <button id="lz-play">▶ Play</button>
     <button id="lz-pause">❚❚ Pause</button>
-    <input type="range" id="lz-t" min="0" max="1000" value="0" style="width: 260px">
+    <input type="range" id="lz-t" min="0" max="1000" value="0" style="width: 360px">
     <span class="status-line" id="lz-label">—</span>
   </div>
 </div>
@@ -334,14 +335,19 @@ window.previewRender = render;
   let dragging = false;
   slider.addEventListener("pointerdown", () => (dragging = true));
   addEventListener("pointerup", () => (dragging = false));
-  slider.addEventListener("input", () => all((l) => l.seek(slider.value / 1000)));
-  // (follow the first screen's zoom)
+  // the bar: the whole landing, 0 to the end of the zoom (its end's an estimate until the zoom starts;
+  // a new player's zoom starts when Play now's tapped)
+  let span = 6000;
+  slider.addEventListener("input", () => all((l) => l.seek((slider.value / 1000) * span)));
+  const sec = (ms) => `${(ms / 1000).toFixed(2)} s`;
+  // (follow the first screen's landing)
   setInterval(() => {
-    const l = frames[0]?.iframe.contentWindow?.__landing;
-    const st = l?.state();
-    if (!st) { label.textContent = "—"; return; }
-    if (!dragging) slider.value = Math.round(st.t * 1000);
-    label.textContent = !st.zooming && st.t === 0 ? "not started" : `${Math.round(st.t * 100)}%${st.paused ? " · paused" : ""}`;
+    const st = frames[0]?.iframe.contentWindow?.__landing?.state();
+    if (!st || !st.T) { label.textContent = "—"; return; }
+    span = Number.isFinite(st.end) ? st.end : Number.isFinite(st.zoomAt) ? st.zoomAt + 2000 : Math.max(span, st.T + 1000);
+    if (!dragging) slider.value = Math.round((Math.min(st.T, span) / span) * 1000);
+    const phase = st.T >= st.end ? "in the game" : st.T >= st.zoomAt ? `zooming (from ${sec(st.zoomAt)})` : st.T >= st.welcomeAt ? "Welcome back" : Number.isFinite(st.zoomAt) ? "logo" : "logo · waiting for Play now";
+    label.textContent = `${sec(st.T)} / ${sec(span)} · ${phase}${st.paused ? " · paused" : ""}`;
   }, 100);
 }
 
