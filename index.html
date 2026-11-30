@@ -33,7 +33,7 @@
   <style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
   </head>
   <body>
-    <!-- the landing screen (?landing): on from the very first paint, so the game never shows first
+    <!-- the landing screen (main.ts LANDING): on from the very first paint, so the game never shows first
          (main.ts takes it off again if this load doesn't get one) -->
     <script>
       // the language, as i18n.ts picks it (?lang, then the saved choice, then the browser's): the
@@ -44,7 +44,16 @@
           (navigator.languages.some((l) => l.toLowerCase().startsWith("zh")) ? "zh" : "en");
         if (lang === "zh") document.body.classList.add("lang-zh");
       } catch {}
-      if (new URLSearchParams(location.search).has("landing")) {
+      const url = new URLSearchParams(location.search);
+      // every time the page opens, except: a language switch's reload (carry-over), a move inside
+      // the game (skip-landing: out of the tutorial or practice), practice, a friend's invite link,
+      // and ?nolanding (the dev preview's other views). main.ts LANDING goes by this.
+      let inGame = false;
+      try {
+        inGame = !!sessionStorage.getItem("mapringer:carry-over") || !!sessionStorage.getItem("mapringer:skip-landing");
+        sessionStorage.removeItem("mapringer:skip-landing");
+      } catch {}
+      if (!url.has("nolanding") && !url.has("practice") && !url.has("friend") && !inGame) {
         document.body.classList.add("landing");
 
         // a returning player (has played, or seen How to play, in this browser): the logo is just
@@ -164,7 +173,7 @@
       </div>
       <div class="top-actions">
         <!-- practice mode only: back to the day's real rings -->
-        <button class="pill-btn" id="today-btn" data-i18n="backToday" data-i18n-label="backTodayLabel" hidden>← Today's rings</button>
+        <button class="pill-btn" id="today-btn" data-i18n-label="backTodayLabel" hidden><span class="pill-wide" data-i18n="backToday">← Today's rings</span><span class="pill-narrow" data-i18n="backTodayShort">← Today</span></button>
         <button class="icon-btn lang-btn" id="lang-btn" data-i18n="langButton" data-i18n-label="langButtonLabel">中</button>
         <button class="icon-btn" id="stats-btn" data-i18n-label="statsLabel" aria-label="Stats">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V10M10 16V4M16 16V8" /></svg>

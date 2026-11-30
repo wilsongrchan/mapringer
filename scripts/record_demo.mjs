@@ -33,7 +33,7 @@ const b = await puppeteer.launch({ executablePath: CHROME, args: ["--use-angle=s
 const p = await b.newPage();
 await p.setViewport({ width: 300, height: 160, deviceScaleFactor: 2 });
 await p.evaluateOnNewDocument(() => { localStorage.clear(); localStorage.setItem("mapringer:seen-help", "1"); });
-await p.goto(`http://localhost:5173/?day=1&lang=${lang}`);
+await p.goto(`http://localhost:5173/?day=1&lang=${lang}&nolanding`);
 await p.waitForFunction(() => window.__map?.getLayer("ring-line") && window.__map.getLayer("mr-satellite"), { timeout: 30000 });
 await new Promise((r) => setTimeout(r, 3000));
 await p.addStyleTag({ content: `.topbar,.challenge,.bottom,.lock-wrap,.maplibregl-control-container{display:none!important}

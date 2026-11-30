@@ -1973,7 +1973,22 @@ dialog.map-pick .small {
   white-space: nowrap;
 }
 
-/* narrow phones in practice: "← Today's rings" and the three buttons still fit beside the name */
+/* practice on a phone: the lockup's wider than the old name, so the pill says just "← Today" */
+.pill-narrow {
+  display: none;
+}
+
+@media (max-width: 460px) {
+  .pill-wide {
+    display: none;
+  }
+
+  .pill-narrow {
+    display: inline;
+  }
+}
+
+/* narrow phones in practice: "← Today" and the four buttons still fit beside the lockup */
 @media (max-width: 400px) {
   .top-actions {
     gap: 6px;

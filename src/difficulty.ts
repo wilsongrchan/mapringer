@@ -107,6 +107,44 @@ function globe(style: StyleSpec): StyleSpec {
   };
 }
 
+/**
+ * A low-res copy of the map under the map (owner, 2026-11-29): the same tiles again, capped at a low
+ * zoom, so a few coarse tiles (mostly in already, from the whole-globe view) are stretched over
+ * whatever's on screen. Moving fast while zoomed in, a tile that's still loading shows a blurry
+ * version of the same map instead of the space behind the globe. Easy: the satellite photos at
+ * zoom 5; the vector maps: their sea at zoom 4, over their land colour.
+ */
+const LOW_SAT_Z = 5;
+const LOW_VECTOR_Z = 4;
+function underlay(style: StyleSpec): StyleSpec {
+  const sat = style.sources["mr-satellite"];
+  if (sat && sat.type === "raster") {
+    return {
+      ...style,
+      sources: { ...style.sources, "mr-low-satellite": { ...sat, maxzoom: LOW_SAT_Z } },
+      layers: [{ id: "mr-low-satellite", type: "raster", source: "mr-low-satellite", paint: { "raster-fade-duration": 0 } }, ...style.layers],
+    };
+  }
+  const tiles = style.sources.openmaptiles;
+  const water = style.layers.find((l) => l.type === "fill" && srcLayer(l) === "water");
+  if (!tiles || tiles.type !== "vector" || !water || water.type !== "fill") return style;
+  const low: LayerSpec = {
+    id: "mr-low-water",
+    type: "fill",
+    source: "mr-low",
+    "source-layer": "water",
+    ...(water.filter ? { filter: water.filter } : {}),
+    paint: { "fill-color": water.paint?.["fill-color"] ?? "#c2c8ca", "fill-antialias": false },
+  };
+  // (just above the land colour: the background layer, first in every style)
+  const at = style.layers[0]?.type === "background" ? 1 : 0;
+  return {
+    ...style,
+    sources: { ...style.sources, "mr-low": { ...tiles, maxzoom: LOW_VECTOR_Z } },
+    layers: [...style.layers.slice(0, at), low, ...style.layers.slice(at)],
+  };
+}
+
 /** The game's own sources and layers (ring, answer, quest line…), on top of any base map. */
 export type GameLayers = () => { sources: StyleSpec["sources"]; layers: LayerSpec[] };
 
@@ -143,7 +181,7 @@ async function swapStyle(map: maplibregl.Map, url: string, transform: (s: StyleS
   const base = structuredClone(await baseStyle(url));
   if (req !== styleRequest) return;
   const localise = lang === "zh" ? chineseLabels : (s: StyleSpec) => s;
-  const style = globe(localise(transform(base)));
+  const style = globe(underlay(localise(transform(base))));
   const own = game();
   style.sources = { ...style.sources, ...own.sources };
   // shaded relief goes under the water, borders and labels, so the sea stays

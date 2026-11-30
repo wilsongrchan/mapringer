@@ -147,14 +147,14 @@ function seedHistory() {
 }
 
 const VIEWS = [
-  // the landing screen (?landing, landing-screen.ts): a new player gets Play now, then the
+  // the landing screen (landing-screen.ts; every other view skips it: ?nolanding): a new player gets Play now, then the
   // tutorial; a returning one, Welcome back and straight in. Both zoom into the game's globe.
-  { name: "Landing · new player", path: "/?landing&firstvisit" },
+  { name: "Landing · new player", path: "/?firstvisit" },
   // a returning player on a new day: yesterday played on Hard, nothing yet today (the picker,
   // Hard marked "Last time"); and one partway through today (straight to the next ring)
   {
     name: "Landing · returning",
-    path: "/?landing&unlimited=0",
+    path: "/?unlimited=0",
     before: () => {
       localStorage.setItem("mapringer:seen-help", "1");
       saveDay(YESTERDAY, ["close", "done", "pass"], "hard");
@@ -163,11 +163,21 @@ const VIEWS = [
   },
   {
     name: "Landing · returning, mid-day",
-    path: "/?landing&unlimited=0",
+    path: "/?unlimited=0",
     before: () => {
       localStorage.setItem("mapringer:seen-help", "1");
       clearDay(TODAY);
       saveDay(TODAY, ["close"], "standard");
+    },
+  },
+  // a returning player whose day is finished: Welcome back, then the day's card
+  {
+    name: "Landing · day finished",
+    path: "/?unlimited=0",
+    before: () => {
+      localStorage.setItem("mapringer:seen-help", "1");
+      clearDay(TODAY);
+      saveDay(TODAY, ["close", "done", "pass"]);
     },
   },
   // the tutorial ring, as a first-time visitor gets it (?firstvisit: whatever this browser has saved)
@@ -258,7 +268,8 @@ function show(view) {
       ? `${view.path} · practice: retries, nothing saved`
       : `${view.path} · the real daily game, results saved in this origin's localStorage`;
   window.previewRender({
-    path: view?.path ?? "/",
+    // (only the Landing views show the landing screen)
+    path: view && !view.name.startsWith("Landing") ? `${view.path}&nolanding` : (view?.path ?? "/"),
     before: view?.before,
     after: async (iframe) => {
       if (view?.after) return view.after(iframe);

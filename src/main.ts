@@ -135,13 +135,20 @@ const carried: CarryOver | null = (() => {
 })();
 const carriedTest = UNLIMITED ? carried?.test : undefined;
 /**
- * The landing screen (landing-screen.ts) before the game: for now only with
- * ?landing (the dev preview's Landing views), and never on a language switch's
- * reload, practice, or a friend's invite link.
+ * The landing screen (landing-screen.ts) before the game: every time the page
+ * opens (owner, 2026-11-29: it's the game's branding), a finished day too. Never
+ * on a language switch's reload, a move within the game (goWithin), practice, or
+ * a friend's invite link; ?nolanding skips it (the dev preview's other views,
+ * scripts/record_demo.mjs).
  */
-const LANDING = params.has("landing") && !carried && !PRACTICE && !params.has("friend");
-// (index.html turns the landing on before the first paint whenever ?landing is there: off again if not this time)
-if (!LANDING) document.body.classList.remove("landing");
+const LANDING = document.body.classList.contains("landing"); // (index.html decides, before the first paint)
+/** A move to another page of the game (out of the tutorial or practice): no landing screen on the way. */
+const goWithin = (url: URL) => {
+  try {
+    sessionStorage.setItem("mapringer:skip-landing", "1");
+  } catch {}
+  location.href = url.toString();
+};
 
 // the test site starts on a random day each visit (?day=N picks one, e.g. today's)
 const randomDay = () => 1000 + Math.floor(Math.random() * 1e9);
@@ -2528,7 +2535,7 @@ function goPractice(on: boolean, replayDay?: number) {
   if (on && replayDay) url.searchParams.set("day", String(replayDay));
   // (the dev server plays test mode by default: back to today's rings means the real ones)
   if (!on && import.meta.env.DEV) url.searchParams.set("unlimited", "0");
-  location.href = url.toString();
+  goWithin(url);
 }
 $("replay-btn").addEventListener("click", () => goPractice(true, day));
 $("practice-btn").addEventListener("click", () => goPractice(true));
@@ -2905,7 +2912,7 @@ function endTutorial() {
   const url = new URL(location.href);
   for (const k of ["tutorial", "firstvisit", "practice", "day", "unlimited", "stage"]) url.searchParams.delete(k);
   if (import.meta.env.DEV) url.searchParams.set("unlimited", "0");
-  location.href = url.toString();
+  goWithin(url);
 }
 if (TUTORIAL) {
   document.body.classList.add("tutorial");
@@ -2943,7 +2950,7 @@ $("replay-tut").addEventListener("click", () => {
   const url = new URL(location.href);
   for (const k of ["practice", "day", "unlimited", "stage", "firstvisit"]) url.searchParams.delete(k);
   url.searchParams.set("tutorial", "");
-  location.href = url.toString();
+  goWithin(url);
 });
 
 // ---- settings: text size ----

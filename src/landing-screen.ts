@@ -45,7 +45,10 @@ export function artGlobe() {
  * its edge on screen is where the camera's sight line touches the sphere.
  */
 const camera = (map: maplibregl.Map) => 1.5 * map.getContainer().clientHeight;
-const sphere = (zoom: number, lat: number) => (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos((lat * Math.PI) / 180);
+// (MapLibre caps the latitude at 85.05° here: centred nearer a pole, uncapped, the globe came out
+// several times too big, and the space glow's pink filled the screen)
+const MAX_LAT = 85.051129;
+const sphere = (zoom: number, lat: number) => (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos((Math.min(Math.abs(lat), MAX_LAT) * Math.PI) / 180);
 
 /** How big the globe is on screen (its radius, CSS px). */
 export function globeRadiusPx(map: maplibregl.Map): number {
