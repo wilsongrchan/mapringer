@@ -199,7 +199,7 @@ body {
    round the moon in an eclipse. Soft patches attached to the rim (no gap: a band set off from it
    left a ring of shadow), uneven, in two sets that drift round the globe opposite ways and breathe
    on their own rhythms, so it's never one even ring. The rim's own glow stays still (swelling, it
-   looked like oozing). In the globe's 50 px radius, like .space-glow. */
+   looked like oozing). In the globe's 50 px radius, like .space-glow. (Owner: twice too faint at first.) */
 .space-glow::before,
 .space-glow::after {
   content: "";
@@ -210,11 +210,11 @@ body {
 
 .space-glow::before {
   background:
-    radial-gradient(circle 22px at calc(50% + 50.2px) calc(50% - 13.5px), rgb(216 188 246 / 0.3), rgb(190 165 240 / 0.15) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 28px at calc(50% - 9.0px) calc(50% - 51.2px), rgb(216 188 246 / 0.22), rgb(190 165 240 / 0.11) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 18px at calc(50% - 51.2px) calc(50% - 9.0px), rgb(216 188 246 / 0.26), rgb(190 165 240 / 0.13) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 30px at calc(50% - 29.8px) calc(50% + 42.6px), rgb(216 188 246 / 0.2), rgb(190 165 240 / 0.10) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 20px at calc(50% + 29.8px) calc(50% + 42.6px), rgb(216 188 246 / 0.28), rgb(190 165 240 / 0.14) 45%, rgb(160 145 230 / 0) 100%);
+    radial-gradient(circle 34px at calc(50% + 55.1px) calc(50% - 14.8px), rgb(222 194 250 / 0.6), rgb(196 170 242 / 0.30) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 42px at calc(50% - 9.9px) calc(50% - 56.1px), rgb(222 194 250 / 0.45), rgb(196 170 242 / 0.23) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 28px at calc(50% - 56.1px) calc(50% - 9.9px), rgb(222 194 250 / 0.55), rgb(196 170 242 / 0.28) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 44px at calc(50% - 32.7px) calc(50% + 46.7px), rgb(222 194 250 / 0.42), rgb(196 170 242 / 0.21) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 32px at calc(50% + 32.7px) calc(50% + 46.7px), rgb(222 194 250 / 0.58), rgb(196 170 242 / 0.29) 45%, rgb(160 145 230 / 0) 100%);
   animation:
     corona-turn 96s linear infinite,
     corona-breathe 7.3s ease-in-out infinite;
@@ -222,10 +222,10 @@ body {
 
 .space-glow::after {
   background:
-    radial-gradient(circle 26px at calc(50% + 29.8px) calc(50% - 42.6px), rgb(216 188 246 / 0.24), rgb(190 165 240 / 0.12) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 20px at calc(50% - 39.8px) calc(50% - 33.4px), rgb(216 188 246 / 0.2), rgb(190 165 240 / 0.10) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 24px at calc(50% - 48.9px) calc(50% + 17.8px), rgb(216 188 246 / 0.26), rgb(190 165 240 / 0.13) 45%, rgb(160 145 230 / 0) 100%),
-    radial-gradient(circle 22px at calc(50% + 4.5px) calc(50% + 51.8px), rgb(216 188 246 / 0.22), rgb(190 165 240 / 0.11) 45%, rgb(160 145 230 / 0) 100%);
+    radial-gradient(circle 38px at calc(50% + 32.7px) calc(50% - 46.7px), rgb(222 194 250 / 0.5), rgb(196 170 242 / 0.25) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 30px at calc(50% - 43.7px) calc(50% - 36.6px), rgb(222 194 250 / 0.42), rgb(196 170 242 / 0.21) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 36px at calc(50% - 53.6px) calc(50% + 19.5px), rgb(222 194 250 / 0.55), rgb(196 170 242 / 0.28) 45%, rgb(160 145 230 / 0) 100%),
+    radial-gradient(circle 34px at calc(50% + 5.0px) calc(50% + 56.8px), rgb(222 194 250 / 0.46), rgb(196 170 242 / 0.23) 45%, rgb(160 145 230 / 0) 100%);
   animation:
     corona-turn 131s linear infinite reverse,
     corona-breathe 9.1s ease-in-out -3.2s infinite;
@@ -236,9 +236,9 @@ body {
 }
 
 @keyframes corona-breathe {
-  0%, 100% { scale: 1; opacity: 0.25; }
-  38% { scale: 1.06; opacity: 1; }
-  70% { scale: 1.02; opacity: 0.55; }
+  0%, 100% { scale: 1; opacity: 0.2; }
+  38% { scale: 1.08; opacity: 1; }
+  70% { scale: 1.03; opacity: 0.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
