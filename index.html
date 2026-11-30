@@ -95,6 +95,18 @@
       <div class="space-art-wide" id="space-art-wide"><div class="landing-glow"></div></div>
       <!-- (invisible: where the artwork has its globe) -->
       <div class="landing-spot" id="landing-spot"></div>
+      <!-- the landing's globe from the very first frame: a still of its first angle, as this screen
+           drew it last time (else a default), till the live globe's in, over it (landing-screen.ts) -->
+      <img class="landing-still" id="landing-still" alt="" aria-hidden="true" />
+      <script>
+        try {
+          if (document.body.classList.contains("landing")) {
+            const saved = JSON.parse(localStorage.getItem("mapringer:landing-still") || "null");
+            const key = innerWidth + "x" + innerHeight + "@" + devicePixelRatio + ":1"; // (landing-screen.ts stillKey)
+            document.getElementById("landing-still").src = saved && saved.key === key ? saved.src : "landing/globe-first.png";
+          }
+        } catch {}
+      </script>
       <!-- (the overscroll squeeze scales this layer with the globe, main.ts: the glow bounces with it) -->
       <div class="space-squeeze" id="space-squeeze"><div class="space-glow" id="space-glow"></div></div>
     </div>

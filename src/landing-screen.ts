@@ -20,6 +20,7 @@
  */
 import type * as maplibregl from "maplibre-gl";
 import { t } from "./i18n";
+import { noHaze, SKY } from "./difficulty";
 
 const $ = (id: string) => document.getElementById(id)!;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28,6 +29,9 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GLOBE_TURN_S = 36;
 const GLOBE_START_LNG = 114.3;
 const LAT = 21.2; // (the game's start view's)
+/** The still's saved under this: it's only right for the same screen (size and pixel density). */
+const STILL_KEY = "mapringer:landing-still";
+const stillKey = () => `${innerWidth}x${innerHeight}@${devicePixelRatio}:1`; // (index.html: keep in sync)
 const FADE_IN = 300; // (ms: the globe fading in, once its imagery's in: quick, it should just be there)
 const SPIN_UP = 1200; // (ms: then it starts to turn, gently)
 const LOAD_WAIT = 4000; // (ms: at most; slow tiles fill in after)
@@ -144,13 +148,15 @@ function bezier(x1: number, y1: number, x2: number, y2: number) {
 function hideLabels(map: maplibregl.Map): () => void {
   // (put back exactly what each layer had, whatever its type: undefined puts back the default)
   const set = map.setPaintProperty.bind(map) as (id: string, prop: string, value: unknown) => void;
-  const was = new Map<string, { text: unknown; icon: unknown }>();
+  const get = map.getPaintProperty.bind(map) as (id: string, prop: string) => unknown;
+  const was = new Map<string, Record<string, unknown>>();
   const hide = () => {
     for (const l of map.getStyle()?.layers ?? []) {
-      if (l.type !== "symbol" || was.has(l.id)) continue;
-      was.set(l.id, { text: map.getPaintProperty(l.id, "text-opacity"), icon: map.getPaintProperty(l.id, "icon-opacity") });
-      set(l.id, "text-opacity", 0);
-      set(l.id, "icon-opacity", 0);
+      // (labels; and country borders: the landing's small globe is just the earth)
+      const props = l.type === "symbol" ? ["text-opacity", "icon-opacity"] : l.type === "line" && "source-layer" in l && l["source-layer"] === "boundary" ? ["line-opacity"] : null;
+      if (!props || was.has(l.id)) continue;
+      was.set(l.id, Object.fromEntries(props.map((p) => [p, get(l.id, p)])));
+      for (const p of props) set(l.id, p, 0);
     }
   };
   map.on("styledata", hide);
@@ -159,8 +165,7 @@ function hideLabels(map: maplibregl.Map): () => void {
     map.off("styledata", hide);
     for (const [id, v] of was) {
       if (!map.getLayer(id)) continue;
-      set(id, "text-opacity", v.text);
-      set(id, "icon-opacity", v.icon);
+      for (const [p, value] of Object.entries(v)) set(id, p, value);
     }
   };
 }
@@ -193,18 +198,15 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   // on the landing's small globe (the artwork's globe has none), then faded in with the zoom, not
   // switched on (owner, 2026-11-29). `k`: 0 none … 1 the style's own.
   // (the style's own is by zoom, 1 at the whole-globe view, where the growing ends: put back then)
-  let sky: maplibregl.SkySpecification | undefined;
-  let hazy = -1;
+  // (none from the first frame: main.ts's first style has none, and noHaze keeps any style that
+  // loads meanwhile clear; it only comes in going in)
+  noHaze.on = true;
+  let hazy = 0;
   const haze = (k: number) => {
     if (k === hazy || !map.isStyleLoaded()) return;
-    sky ??= map.getSky() ?? {};
     hazy = k;
-    map.setSky(k >= 1 ? sky : { ...sky, "atmosphere-blend": k });
+    map.setSky(k >= 1 ? SKY : { ...SKY, "atmosphere-blend": k });
   };
-  // (none from the start: shown with its haze for even a frame, it looked like a second globe laid
-  // over the first)
-  if (map.isStyleLoaded()) haze(0);
-  else map.once("load", () => haze(0));
 
   // ---- one clock for the whole landing: T, ms since the page opened (the logo's entrance runs from
   // the first paint). Welcome back, the globe's turning, the zoom and its fades all go by it, so it
@@ -232,6 +234,27 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   };
   const turnSpeed = (T: number) => Math.max(0, Math.min(1, (T - readyAt - FADE_IN) / SPIN_UP)) * speed;
   const lngAt = (T: number) => GLOBE_START_LNG - turned(T);
+  // the still (index.html .landing-still): shown till the live globe's in over it; and, once the live
+  // globe's drawn at its first angle, saved from it for next time (this screen's own pixels: then the
+  // live one comes in over it with no change)
+  const stillImg = $("landing-still") as HTMLImageElement;
+  let saved = false;
+  const saveStill = () => {
+    try {
+      const c = map.getCanvas();
+      const k = c.width / c.clientWidth; // (device px per CSS px)
+      const p = map.project(map.getCenter()); // (the globe's centre, in the map's own, unshrunk px)
+      const r = globeRadiusPx(map);
+      const size = Math.round(2 * artGlobe().r * devicePixelRatio);
+      const out = document.createElement("canvas");
+      out.width = out.height = size;
+      out.getContext("2d")!.drawImage(c, (p.x - r) * k, (p.y - r) * k, 2 * r * k, 2 * r * k, 0, 0, size, size);
+      localStorage.setItem(STILL_KEY, JSON.stringify({ key: stillKey(), src: out.toDataURL("image/png") }));
+    } catch {
+      /* (no storage: the default still next time) */
+    }
+  };
+
   /** The zoom starts at zoomAt, but not before the globe's showing (a slow load: Welcome back waits). */
   const zoomStart = () => Math.max(zoomAt, readyAt + FADE_IN);
 
@@ -329,6 +352,7 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
       $("map").style.transform = "";
       $("map").style.opacity = "";
       haze(1);
+      noHaze.on = false;
       // the labels come back once it's still (restyling every label layer mid-move would make it hitch)
       showLabels();
       body.classList.remove("landing", "landing-zoom", "landing-returning");
@@ -366,11 +390,18 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
         // the globe fades in once it's ready, then turns
         const shown = Math.max(0, Math.min(1, (T - readyAt) / FADE_IN));
         $("map").style.opacity = String(0.01 + 0.99 * shown * shown * (3 - 2 * shown));
+        stillImg.style.visibility = shown < 1 ? "" : "hidden";
+        if (readyAt < Infinity && !saved && turned(T) === 0) {
+          saved = true;
+          map.once("render", saveStill); // (in the frame it's drawn: the canvas is still readable then)
+          map.triggerRepaint();
+        }
         map.setCenter([lngAt(T), lat]);
       } else {
         if (!zoom) {
           zoom = planZoom();
           $("map").style.opacity = "1";
+          stillImg.style.visibility = "hidden";
           body.classList.add("landing-zoom"); // (style.css: no more taps on the landing)
           clock.zoomAt = start;
           clock.end = start + zoom.MS;

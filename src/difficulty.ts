@@ -63,6 +63,7 @@ export function satelliteFirstStyle(): StyleSpec {
     sources: { "mr-satellite": { ...SATELLITE } },
     layers: [{ id: "mr-satellite", type: "raster", source: "mr-satellite" }],
     projection: GLOBE,
+    sky: { ...SKY, "atmosphere-blend": 0 }, // (the landing's: no haze till it zooms in)
   };
 }
 
@@ -115,10 +116,20 @@ function globe(style: StyleSpec): StyleSpec {
   return {
     ...style,
     projection: GLOBE,
-    // a soft atmosphere glow around the globe, fading out as you zoom in
-    sky: { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 4, 1, 6, 0] },
+    // a soft atmosphere glow around the globe, fading out as you zoom in (none on the landing's small
+    // globe: noHaze)
+    sky: noHaze.on ? { ...SKY, "atmosphere-blend": 0 } : SKY,
   };
 }
+
+/** The atmosphere: a soft haze round the globe, fading out as you zoom in. */
+export const SKY: maplibregl.SkySpecification = { "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 1, 4, 1, 6, 0] };
+/**
+ * No haze on any style while this is on (the landing screen, till it zooms in: landing-screen.ts
+ * fades it in then). Shown at first, then gone as the style loaded, then back going in, the haze
+ * read as a white reflection coming and going (owner, 2026-11-29).
+ */
+export const noHaze = { on: false };
 
 /**
  * A low-res copy of the map under the map (owner, 2026-11-29): the same tiles again, capped at a low
