@@ -113,6 +113,42 @@ body {
   will-change: transform;
 }
 
+/* the artwork's big artboard (5000 × 4000 pt), cropped round its globe (4420 × 2220 pt, the globe at
+   2490, 1110: all of the left past its edge seam, as the results column pushes the globe right). Only behind a globe
+   pushed off the middle (landing-screen.ts placeArt: body.art-wide), so it needn't grow to cover;
+   its glow is bigger and softer than the landscape artboard's, so it fades in and out. Loaded
+   only on wide screens, after the landing (body.art-wide-load). */
+.space-art-wide {
+  display: none;
+}
+
+@media (min-width: 800px) {
+  .space-art-wide {
+    --wide-w: 4420;
+    --wide-h: 2220;
+    --wide-gx: 2490;
+    --wide-gy: 1110;
+    display: block;
+    position: absolute;
+    left: calc(50% + (var(--art-gx) - var(--art-w) / 2 - var(--wide-gx)) * var(--lp));
+    top: calc(50% + (var(--art-gy) - var(--art-h) / 2 - var(--wide-gy)) * var(--lp));
+    width: calc(var(--wide-w) * var(--lp));
+    height: calc(var(--wide-h) * var(--lp));
+    transform-origin: calc(var(--wide-gx) * var(--lp)) calc(var(--wide-gy) * var(--lp));
+    opacity: 0;
+    transition: opacity 0.9s ease-in-out;
+    will-change: transform, opacity;
+  }
+
+  body.art-wide-load .space-art-wide {
+    background: url("./assets/landing-wide.jpg") center / 100% 100% no-repeat;
+  }
+
+  body.art-wide .space-art-wide {
+    opacity: 1;
+  }
+}
+
 /* where the artwork has its globe (landing-screen.ts and placeSpaceGlow read it) */
 .landing-spot {
   position: absolute;

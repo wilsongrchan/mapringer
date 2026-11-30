@@ -66,18 +66,26 @@ export function globeRadiusPx(map: maplibregl.Map): number {
  * (0, the art where the landing has it, to 1).
  */
 export function placeArt(map: maplibregl.Map, f = 1) {
-  const art = $("space-art");
   const s = artGlobe();
   const { left = 0, right = 0, top = 0, bottom = 0 } = map.getPadding();
   const W = innerWidth, H = innerHeight;
   const gx = left + (W - left - right) / 2;
   const gy = top + (H - top - bottom) / 2;
-  const L = art.offsetLeft, T = art.offsetTop, R = L + art.offsetWidth, B = T + art.offsetHeight;
-  const k = Math.max(1, gx / (s.x - L), (W - gx) / (R - s.x), gy / (s.y - T), (H - gy) / (B - s.y));
-  // (both are scaled about the artwork's globe: style.css transform-origin)
-  const transform = `translate(${(gx - s.x) * f}px, ${(gy - s.y) * f}px) scale(${1 + (k - 1) * f})`;
-  art.style.transform = transform;
-  $("landing-glow-layer").style.transform = transform;
+  /** Moved there, grown just enough (if at all) to cover the window. (Scaled about the artwork's globe: style.css transform-origin.) */
+  const transform = (el: HTMLElement) => {
+    const L = el.offsetLeft, T = el.offsetTop, R = L + el.offsetWidth, B = T + el.offsetHeight;
+    const k = Math.max(1, gx / (s.x - L), (W - gx) / (R - s.x), gy / (s.y - T), (H - gy) / (B - s.y));
+    return `translate(${(gx - s.x) * f}px, ${(gy - s.y) * f}px) scale(${1 + (k - 1) * f})`;
+  };
+  const art = $("space-art");
+  art.style.transform = transform(art);
+  $("landing-glow-layer").style.transform = art.style.transform;
+  // wide screens: the big artboard behind a globe pushed aside (style.css .space-art-wide: shown there only)
+  const wide = $("space-art-wide");
+  if (!wide.offsetWidth) return;
+  wide.style.transform = transform(wide);
+  if (f === 1) document.body.classList.add("art-wide-load"); // (in the game now: fetch it, for when it's needed)
+  document.body.classList.toggle("art-wide", f === 1 && Math.abs(gx - W / 2) > 1);
 }
 
 /** CSS's cubic-bezier(x1, y1, x2, y2) as an easing function. */

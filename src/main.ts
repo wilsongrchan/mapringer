@@ -2391,14 +2391,34 @@ function compareRings(): CompareRing[] {
  * Frame some of the compared rings, clear of the challenge card and the bar
  * (a little further out than the fit: on the globe it's only close).
  */
+let compareQuietUntil = 0; // (performance.now()) the bar's own camera move is under way: don't follow it
 function fitCompare(list: CompareRing[], duration: number) {
   if (!list.length) return;
+  // rings far apart (other sides of the world): the whole globe, turned to the middle of them
+  // (a fit to their bounds goes wrong on the globe when they span this much)
+  const v = list.reduce(
+    (acc, r) => {
+      const la = (r.at.lat * Math.PI) / 180, lo = (r.at.lng * Math.PI) / 180;
+      return [acc[0] + Math.cos(la) * Math.cos(lo), acc[1] + Math.cos(la) * Math.sin(lo), acc[2] + Math.sin(la)];
+    },
+    [0, 0, 0],
+  );
+  const mid = { lng: (Math.atan2(v[1], v[0]) * 180) / Math.PI, lat: (Math.atan2(v[2], Math.hypot(v[0], v[1])) * 180) / Math.PI };
+  if (Math.max(...list.map((r) => haversineKm(mid, r.at) + r.radiusKm)) > 2500) {
+    map.stop();
+    compareQuietUntil = performance.now() + duration + 400;
+    map.easeTo({ center: [mid.lng, mid.lat], zoom: wholeGlobeZoom(), duration });
+    return;
+  }
   const b = boundsOf(list.map((r) => ({ center: r.at, radiusKm: r.radiusKm * 1.15 })));
   const cam = map.cameraForBounds(b, {
     padding: { top: $("challenge").getBoundingClientRect().bottom + 24, bottom: $("compare-bar").offsetHeight + 48, left: 40, right: 40 },
     maxZoom: 13,
   });
-  if (cam) map.easeTo({ ...cam, zoom: Math.max(wholeGlobeZoom(), (cam.zoom ?? map.getZoom()) - 0.3), duration });
+  if (!cam) return;
+  map.stop();
+  compareQuietUntil = performance.now() + duration + 400;
+  map.easeTo({ ...cam, zoom: Math.max(wholeGlobeZoom(), (cam.zoom ?? map.getZoom()) - 0.3), duration });
 }
 
 /** Show ring `st` in the challenge card (its quest and hints) and draw it full strength. */
@@ -2457,14 +2477,13 @@ function enterCompare(name: string, theirRings: Result[]) {
   $("compare-bar").hidden = false;
   setCompareActive(0);
   // all six to start with (zoom in on one and the card follows)
+  compareQuietUntil = performance.now() + 2200; // (whatever the game's camera was doing ends meanwhile)
   requestAnimationFrame(() => fitCompare(compareRings(), 1400));
 }
 
-/** Zoomed in by hand, the card follows the ring nearest the middle of the map. */
-let compareByHand = false;
-map.on("movestart", (e) => (compareByHand = !!e.originalEvent));
+/** Zoomed in, the card follows the ring nearest the middle of the map (not while the bar's own moves run). */
 map.on("moveend", () => {
-  if (!comparing || !compareByHand) return;
+  if (!comparing || performance.now() < compareQuietUntil) return;
   if (map.getZoom() < wholeGlobeZoom() + 1) return; // (the whole globe: keep the ring you were on)
   const here = map.getCenter().wrap();
   let best: { st: Stage; d: number } | null = null;
