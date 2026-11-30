@@ -188,24 +188,34 @@ body {
     rgb(8 9 40 / 0.7) 400px
   );
   will-change: transform;
-  animation: space-breathe 7.3s ease-in-out infinite; /* (subtly, like the landing's glow) */
 }
 
-/* (scale composes with the transform that places it on the globe) */
+/* the breath (owner, 2026-11-29): only the thin light where the pink fades into the blue, just
+   outside the globe's rim; the rim and its glow stay still (swelling, they looked like oozing).
+   The landing glow's rhythm: swell, ease back, settle. */
+.space-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(200 170 235 / 0) 54px,
+    rgb(200 170 235 / 0.16) 58.5px,
+    rgb(150 140 225 / 0.07) 63px,
+    rgb(110 110 215 / 0) 70px
+  );
+  animation: space-breathe 7.3s ease-in-out infinite;
+}
+
 @keyframes space-breathe {
-  0%,
-  100% {
-    opacity: 0.86;
-    scale: 1;
-  }
-  50% {
-    opacity: 1;
-    scale: 1.03;
-  }
+  0%, 100% { transform: scale(1); opacity: 0.3; }
+  38% { transform: scale(1.025); opacity: 1; }
+  70% { transform: scale(1.008); opacity: 0.6; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .space-glow {
+  .space-glow::after {
     animation: none;
   }
 }
@@ -4204,8 +4214,10 @@ body.landing-zoom .landing-globe-layer {
   mask-image: radial-gradient(circle closest-side, #000 96.9%, transparent 97.6%);
 }
 
+/* (the map's under the video, drawn all along at an invisible 1%: at 0 the browser skips drawing
+   it, and showing it as the zoom starts cost a 50 ms frame, a stutter) */
 body.landing:not(.landing-zoom) #map {
-  opacity: 0;
+  opacity: 0.01;
 }
 
 /* MapLibre's credits button: hidden while landing */

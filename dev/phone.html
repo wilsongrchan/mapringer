@@ -104,6 +104,17 @@
   <div class="group"><span>Quest</span><select id="quests"></select></div>
   <span class="status-line" id="view-status"></span>
 </div>
+<!-- the landing's zoom in, frame by frame (landing-screen.ts window.__landing): hold it at the start,
+     play or pause it, or drag through it, in every screen at once -->
+<div class="bar views">
+  <div class="group"><span>Landing zoom</span>
+    <label class="chip" title="Each Landing view stops as the zoom starts (Welcome back, or after Play now), until you press Play or drag"><input type="checkbox" id="lz-hold"> Hold at start</label>
+    <button id="lz-play">▶ Play</button>
+    <button id="lz-pause">❚❚ Pause</button>
+    <input type="range" id="lz-t" min="0" max="1000" value="0" style="width: 260px">
+    <span class="status-line" id="lz-label">—</span>
+  </div>
+</div>
 <div class="stage" id="stage"></div>
 <div class="hint" id="hint-line">Mouse drag = one-finger pan; scroll = zoom. Notch and home-bar spacing is applied through the app's --safe-top / --safe-bottom variables. For real touch, pinch and Safari behaviour, open the LAN URL on your iPhone.</div>
 
@@ -309,6 +320,30 @@ async function loadFrames(view) {
   }
 }
 window.previewRender = render;
+
+// ---- the landing's zoom: hold / play / pause / drag (landing-screen.ts window.__landing) ----
+{
+  const hold = document.getElementById("lz-hold");
+  const slider = document.getElementById("lz-t");
+  const label = document.getElementById("lz-label");
+  hold.checked = localStorage.getItem("mapringer:dev-landing-hold") === "1";
+  hold.addEventListener("change", () => localStorage.setItem("mapringer:dev-landing-hold", hold.checked ? "1" : "0"));
+  const all = (fn) => { for (const f of frames) { const l = f.iframe.contentWindow?.__landing; if (l) fn(l); } };
+  document.getElementById("lz-play").addEventListener("click", () => all((l) => l.play()));
+  document.getElementById("lz-pause").addEventListener("click", () => all((l) => l.pause()));
+  let dragging = false;
+  slider.addEventListener("pointerdown", () => (dragging = true));
+  addEventListener("pointerup", () => (dragging = false));
+  slider.addEventListener("input", () => all((l) => l.seek(slider.value / 1000)));
+  // (follow the first screen's zoom)
+  setInterval(() => {
+    const l = frames[0]?.iframe.contentWindow?.__landing;
+    const st = l?.state();
+    if (!st) { label.textContent = "—"; return; }
+    if (!dragging) slider.value = Math.round(st.t * 1000);
+    label.textContent = !st.zooming && st.t === 0 ? "not started" : `${Math.round(st.t * 100)}%${st.paused ? " · paused" : ""}`;
+  }, 100);
+}
 
 /** Fit the screens to the stage again (same sums as render), without reloading them. */
 function refit() {
