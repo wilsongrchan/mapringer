@@ -136,7 +136,8 @@ export const noHaze = { on: false };
  * zoom, so a few coarse tiles (mostly in already, from the whole-globe view) are stretched over
  * whatever's on screen. Moving fast while zoomed in, a tile that's still loading shows a blurry
  * version of the same map instead of the space behind the globe. Easy: the satellite photos at
- * zoom 5; the vector maps: their sea at zoom 4, over their land colour.
+ * zoom 5; the vector maps: their sea at zoom 4, over their land colour, only while zoomed out (below
+ * zoom 6; past that a stretched zoom-4 coast paints real land as sea).
  */
 const LOW_SAT_Z = 5;
 const LOW_VECTOR_Z = 4;
@@ -158,7 +159,13 @@ function underlay(style: StyleSpec): StyleSpec {
     source: "mr-low",
     "source-layer": "water",
     ...(water.filter ? { filter: water.filter } : {}),
-    paint: { "fill-color": water.paint?.["fill-color"] ?? "#c2c8ca", "fill-antialias": false },
+    // Gone by zoom 6: stretched further, its simplified coast drowns real land (Manhattan, Kowloon,
+    // small islands) in sea, since the detailed tiles only draw water and land is whatever's below.
+    paint: {
+      "fill-color": water.paint?.["fill-color"] ?? "#c2c8ca",
+      "fill-antialias": false,
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], LOW_VECTOR_Z + 1, 1, LOW_VECTOR_Z + 2, 0],
+    },
   };
   // (just above the land colour: the background layer, first in every style)
   const at = style.layers[0]?.type === "background" ? 1 : 0;
