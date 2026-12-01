@@ -29,9 +29,6 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GLOBE_TURN_S = 36;
 const GLOBE_START_LNG = 114.3;
 const LAT = 21.2; // (the game's start view's)
-/** The still's saved under this: it's only right for the same screen (size and pixel density). */
-const STILL_KEY = "mapringer:landing-still";
-const stillKey = () => `${innerWidth}x${innerHeight}@${devicePixelRatio}:1`; // (index.html: keep in sync)
 const FADE_IN = 300; // (ms: the globe fading in, once its imagery's in: quick, it should just be there)
 const SPIN_UP = 1200; // (ms: then it starts to turn, gently)
 const LOAD_WAIT = 4000; // (ms: at most; slow tiles fill in after)
@@ -234,26 +231,13 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   };
   const turnSpeed = (T: number) => Math.max(0, Math.min(1, (T - readyAt - FADE_IN) / SPIN_UP)) * speed;
   const lngAt = (T: number) => GLOBE_START_LNG - turned(T);
-  // the still (index.html .landing-still): shown till the live globe's in over it; and, once the live
-  // globe's drawn at its first angle, saved from it for next time (this screen's own pixels: then the
-  // live one comes in over it with no change)
-  const stillImg = $("landing-still") as HTMLImageElement;
-  let saved = false;
-  const saveStill = () => {
-    try {
-      const c = map.getCanvas();
-      const k = c.width / c.clientWidth; // (device px per CSS px)
-      const p = map.project(map.getCenter()); // (the globe's centre, in the map's own, unshrunk px)
-      const r = globeRadiusPx(map);
-      const size = Math.round(2 * artGlobe().r * devicePixelRatio);
-      const out = document.createElement("canvas");
-      out.width = out.height = size;
-      out.getContext("2d")!.drawImage(c, (p.x - r) * k, (p.y - r) * k, 2 * r * k, 2 * r * k, 0, 0, size, size);
-      localStorage.setItem(STILL_KEY, JSON.stringify({ key: stillKey(), src: out.toDataURL("image/png") }));
-    } catch {
-      /* (no storage: the default still next time) */
-    }
-  };
+  // (2026-11-30: no stand-in still before the live globe any more: owner, it read as two globes.
+  // Drop the one an earlier version saved.)
+  try {
+    localStorage.removeItem("mapringer:landing-still");
+  } catch {
+    /* (no storage) */
+  }
 
   /** The zoom starts at zoomAt, but not before the globe's showing (a slow load: Welcome back waits). */
   const zoomStart = () => Math.max(zoomAt, readyAt + FADE_IN);
@@ -390,18 +374,11 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
         // the globe fades in once it's ready, then turns
         const shown = Math.max(0, Math.min(1, (T - readyAt) / FADE_IN));
         $("map").style.opacity = String(0.01 + 0.99 * shown * shown * (3 - 2 * shown));
-        stillImg.style.visibility = shown < 1 ? "" : "hidden";
-        if (readyAt < Infinity && !saved && turned(T) === 0) {
-          saved = true;
-          map.once("render", saveStill); // (in the frame it's drawn: the canvas is still readable then)
-          map.triggerRepaint();
-        }
         map.setCenter([lngAt(T), lat]);
       } else {
         if (!zoom) {
           zoom = planZoom();
           $("map").style.opacity = "1";
-          stillImg.style.visibility = "hidden";
           body.classList.add("landing-zoom"); // (style.css: no more taps on the landing)
           clock.zoomAt = start;
           clock.end = start + zoom.MS;

@@ -4221,22 +4221,6 @@ body.landing .space-squeeze {
   transition: none;
 }
 
-/* the landing's globe at the very first frame: a still of the live globe's first angle (index.html),
-   on the artwork's globe, till the live one's in over it */
-.landing-still {
-  display: none;
-  position: absolute;
-  left: calc(50% + (var(--art-gx) - var(--art-w) / 2 - 113) * var(--lp));
-  top: calc(50% + (var(--art-gy) - var(--art-h) / 2 - 113) * var(--lp));
-  width: calc(226 * var(--lp));
-  height: calc(226 * var(--lp));
-  pointer-events: none;
-}
-
-body.landing .landing-still {
-  display: block;
-}
-
 /* the landing's globe is the map itself, the one globe from the page opening to the game: drawn
    all along (at an invisible 1% till its first tiles are in: at 0 the browser skips drawing it, and
    first showing it costs a slow frame), then faded in by landing-screen.ts, by the landing's clock */
