@@ -785,8 +785,13 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
       },
       restart() { party = 0; ctl.held = false; flashSent = false; doneSent = false; opts.onRestart?.(); },
     };
-  const W = window as unknown as { __reveal?: unknown };
+  const W = window as unknown as { __reveal?: unknown; __trophyPose?: (turn: number | null) => void };
   if (import.meta.env.DEV && from) W.__reveal = revealApi;
+  // (dev: hold the showcase at a point of one whole turn, 0…1, for frame-exact loops (marketing GIFs);
+  // the hover bobs a whole number of times per turn, so the last frame meets the first. null: let go)
+  let pose: { turn: number; from: number } | null = null;
+  if (import.meta.env.DEV)
+    W.__trophyPose = (turn) => (pose = turn === null ? null : { turn, from: pose?.from ?? spin.rotation.y });
   /** The ring and coin lit from inside: their own surfaces glow warm white with the light (put back after). */
   const lit = new Map<THREE.MeshStandardMaterial, { c: THREE.Color; i: number }>();
   const glowFromWithin = (a: number) =>
@@ -871,6 +876,13 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     const dt = Math.min(0.05, clock.getDelta());
     if (!host.offsetParent) return; // the dialog's closed or the page is hidden: don't draw
     springZoom(dt);
+    if (pose) {
+      spin.rotation.y = pose.from + pose.turn * Math.PI * 2;
+      trophy.rotation.x = 0;
+      trophy.position.y = calm || still ? 0 : Math.sin(pose.turn * Math.PI * 2 * 4) * 0.025;
+      renderer.render(scene, camera);
+      return;
+    }
     if (party >= 0 && (party < END || ctl.held)) {
       // the celebration, as a pure function of its time (so the preview can hold it, scrub it, step it)
       party = ctl.held ? Math.max(0, Math.min(END, ctl.t)) : party + dt;
