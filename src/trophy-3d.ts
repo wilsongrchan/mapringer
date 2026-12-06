@@ -577,6 +577,17 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 40);
   const look = new THREE.Vector3(0, -0.42, 0); // (the ring sits a little high: the words are over the bottom)
+  // full screen's framing (0 the page's, 1 full screen's) and its glide between them
+  let fullK = 0, fullFrom = 0, fullTarget = -1, fullAt = -1;
+  const FULL_MS = 650;
+  const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+  const glideFull = () => {
+    if (fullAt < 0 || fullK === fullTarget) return;
+    const k = Math.min(1, (performance.now() - fullAt) / FULL_MS);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; // (ease in and out)
+    fullK = k >= 1 ? fullTarget : lerp(fullFrom, fullTarget, e);
+    size();
+  };
   const size = () => {
     const w = host.clientWidth;
     const h = host.clientHeight || w;
@@ -588,10 +599,18 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     // (a tall phone screen: closer, the ring nearly across it and the tapestry and carpet filling the frame,
     // not a small ring in a tall room; owner, 2026-12-06)
     // Full screen has no words over the bottom: the ring in the middle, all of it in view (owner, 2026-12-06)
-    const full = !!host.closest(".is-full");
-    const across = full ? (halfW < halfH ? 1.12 : 1.6) : halfW < halfH ? 0.95 : 1.5;
+    // (going in or out it glides there: fullK eases towards the page's state in the animation loop)
+    const target = host.closest(".is-full") ? 1 : 0;
+    if (fullAt < 0) fullK = fullFrom = target; // (opening: already there)
+    if (target !== fullTarget) {
+      fullTarget = target;
+      fullFrom = fullK;
+      fullAt = performance.now();
+    }
+    const f = fullK;
+    const across = lerp(halfW < halfH ? 0.95 : 1.5, halfW < halfH ? 1.12 : 1.6, f);
     const d = Math.max(4.6, across / Math.tan(Math.min(halfH, halfW))) * zoom; // the ring with room round it
-    const lift = full ? 0.3 : 0; // (the ring sits a little high for the words; not in full screen)
+    const lift = 0.3 * f; // (the ring sits a little high for the words; not in full screen)
     camera.position.set(0, 0.45 + lift + (zoom - 1) * 0.35, d); // a touch higher as it pulls back, to see the carpet
     camera.lookAt(look.x, look.y + lift, look.z);
     camera.updateProjectionMatrix();
@@ -601,14 +620,28 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   // In the game you can only pull back a little (the studio round the tapestry stays out of sight): past
   // that it stretches with resistance, and springs back with a small bounce when you let go. The trophy
   // preview (wheelZoom) zooms all the way out. In: close enough to see the ring's engraving (owner, 2026-12-06: 0.7 wasn't).
-  let zoom = 1, zoomRaw = 1, zoomAt = 0, springing = false;
+  // The camera follows your fingers a touch behind (smoothed), and a pinch let go mid-move carries on a
+  // little and slows (inertia; owner, 2026-12-06). `zoomRaw` is where the fingers have put it, `zoom` where
+  // the camera is.
+  let zoom = 1, zoomRaw = 1, zoomAt = 0, zoomVel = 0, springing = false;
   const ZOOM_MIN = 0.5, ZOOM_MAX = opts.wheelZoom ? 2.8 : 1.2, STRETCH = 0.22; // (how far past ZOOM_MAX it gives)
+  const RAW_MAX = opts.wheelZoom ? ZOOM_MAX : ZOOM_MAX * 2, RAW_MIN = ZOOM_MIN * 0.5;
+  const STRETCH_IN = 0.08; // (how far in past ZOOM_MIN it gives: it's closer, so less)
+  /** Where zoomRaw puts the camera: past either limit it gives less and less (resistance; owner, 2026-12-06). */
+  const zoomGoal = () =>
+    zoomRaw > ZOOM_MAX ? ZOOM_MAX + STRETCH * (1 - Math.exp(-(zoomRaw - ZOOM_MAX) / STRETCH))
+    : zoomRaw < ZOOM_MIN ? ZOOM_MIN - STRETCH_IN * (1 - Math.exp(-(ZOOM_MIN - zoomRaw) / STRETCH_IN))
+    : zoomRaw;
+  /** The limit the camera's past (to spring back to), if it is. */
+  const pastLimit = (z: number) => (z > ZOOM_MAX + 0.0005 ? ZOOM_MAX : z < ZOOM_MIN - 0.0005 ? ZOOM_MIN : null);
   const zoomBy = (f: number) => {
-    zoomRaw = Math.min(opts.wheelZoom ? ZOOM_MAX : ZOOM_MAX * 2, Math.max(ZOOM_MIN, zoomRaw * f));
-    zoom = zoomRaw <= ZOOM_MAX ? zoomRaw : ZOOM_MAX + STRETCH * (1 - Math.exp(-(zoomRaw - ZOOM_MAX) / STRETCH));
-    zoomAt = performance.now();
+    const now = performance.now(), gap = (now - zoomAt) / 1000;
+    // how fast it's zooming (log scale, per second), smoothed over the last few moves
+    const v = Math.log(f) / Math.max(0.008, gap);
+    zoomVel = gap < 0.1 ? zoomVel * 0.6 + v * 0.4 : v * 0.4;
+    zoomRaw = Math.min(RAW_MAX, Math.max(RAW_MIN, zoomRaw * f));
+    zoomAt = now;
     springing = false;
-    size();
   };
   /**
    * After a pull past the limit: back to it the way the game's globe springs back from a pinch (main.ts:
@@ -628,22 +661,46 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     }
     return by((lo + hi) / 2);
   };
-  let springFrom = 0, springAt = 0;
-  const springZoom = () => {
-    const held = touches.size === 2 || performance.now() - zoomAt < 140;
-    if (held || (!springing && zoom <= ZOOM_MAX)) return;
-    if (!springing) {
-      springing = true;
-      springFrom = zoom;
-      springAt = performance.now();
+  let springFrom = 0, springTo = 0, springAt = 0;
+  /** Each frame: the camera eases after the fingers, glides on after a flick, and springs back from a pull too far. */
+  const stepZoom = (dt: number) => {
+    const now = performance.now();
+    const fingers = touches.size === 2;
+    // two fingers resting: no more glide owed
+    if (fingers && now - zoomAt > 50) zoomVel = 0;
+    const held = fingers || now - zoomAt < 50;
+    if (!held && zoomVel !== 0 && !springing) {
+      // inertia: carry on, slowing (and quickly, against the resistance past the limit)
+      zoomRaw = Math.min(RAW_MAX, Math.max(RAW_MIN, zoomRaw * Math.exp(zoomVel * dt)));
+      zoomVel *= Math.exp(-(zoomRaw > ZOOM_MAX || zoomRaw < ZOOM_MIN ? 18 : 6) * dt);
+      if (Math.abs(zoomVel) < 0.03 || zoomRaw <= RAW_MIN || zoomRaw >= RAW_MAX) zoomVel = 0;
     }
-    const k = Math.min(1, (performance.now() - springAt) / SPRING_MS);
-    zoom = springFrom + (ZOOM_MAX - springFrom) * ease(k);
-    if (k >= 1) {
-      zoom = ZOOM_MAX;
-      springing = false;
+    if (springing || (!held && zoomVel === 0 && pastLimit(zoom) !== null && pastLimit(zoomGoal()) !== null)) {
+      if (!springing) {
+        springing = true;
+        springFrom = zoom;
+        springTo = pastLimit(zoom)!;
+        springAt = now;
+      }
+      const k = Math.min(1, (now - springAt) / SPRING_MS);
+      zoom = springFrom + (springTo - springFrom) * ease(k);
+      if (k >= 1) {
+        zoom = springTo;
+        springing = false;
+      }
+      zoomRaw = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomRaw));
+      size();
+      return;
     }
-    zoomRaw = Math.min(zoom, ZOOM_MAX);
+    const goal = zoomGoal();
+    if (Math.abs(goal - zoom) < 0.0004) {
+      if (zoom !== goal) {
+        zoom = goal;
+        size();
+      }
+      return;
+    }
+    zoom += (goal - zoom) * (1 - Math.exp(-14 * dt)); // (a touch behind the fingers: smooth, not laggy)
     size();
   };
   canvas.addEventListener("wheel", (e) => {
@@ -908,7 +965,8 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     if (!canvas.isConnected) return dispose();
     const dt = Math.min(0.05, clock.getDelta());
     if (!host.offsetParent) return; // the dialog's closed or the page is hidden: don't draw
-    springZoom();
+    stepZoom(dt);
+    glideFull();
     if (pose) {
       spin.rotation.y = pose.from + pose.turn * Math.PI * 2;
       trophy.rotation.x = 0;
