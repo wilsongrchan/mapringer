@@ -2829,51 +2829,32 @@ new MutationObserver(() => requestAnimationFrame(fitHelp)).observe(helpDialog, {
 addEventListener("resize", () => requestAnimationFrame(fitHelp));
 
 /**
- * How-to-play demo: a 7 s clip recorded from the real game (day 1, ring 1 on the
- * satellite map: spin the globe, zoom into Hong Kong, the ring turns green at
- * 5.3 s). The three steps light up with it: each play first holds the opening
- * frame (step 1: the ring size and target pulse in the banner), then step 2 as
- * the globe moves, step 3 from the lock-in on. The lock button and the result
- * chip follow the video's own clock.
+ * How-to-play demo: an 8.6 s clip recorded from the real game, its challenge card and Lock
+ * in included (day 1, ring 1 on the satellite map; one clip per language and units). The
+ * three steps light up with it: step 1 while the opening holds (the ring size and target
+ * pulse), step 2 as the globe moves, step 3 from the lock-in on (the marks are
+ * scripts/record_demo.mjs's).
  */
 {
   const video = $<HTMLVideoElement>("demo-video");
   const demo = $("demo");
-  video.src = `${import.meta.env.BASE_URL}help/demo-${LANG}.mp4`;
-  $("demo-challenge").innerHTML = t("challengeLine", { target: people(6_500_000), radius: dist(20), article: article(distNum(20)) });
-  video.poster = `${import.meta.env.BASE_URL}help/demo-${LANG}.jpg`;
-  const HOLD_MS = 1600; // step 1, on the opening frame
-  let holding = false;
-  let holdTimer: number | undefined;
+  const clip = `${import.meta.env.BASE_URL}help/demo-${LANG}-${IMPERIAL ? "mi" : "km"}`;
+  video.src = `${clip}.mp4`;
+  video.poster = `${clip}.jpg`;
+  video.loop = true;
   const sync = () => {
     const s = video.currentTime;
-    demo.dataset.phase = holding || s < 0.4 ? "rules" : s < 4.9 ? "move" : s < 5.3 ? "lock" : s < 6.8 ? "result" : "end";
+    demo.dataset.phase = s < 2 ? "rules" : s < 6.5 ? "move" : s < 6.9 ? "lock" : s < 8.4 ? "result" : "end";
     if (helpDialog.open) requestAnimationFrame(sync);
   };
-  // from the top: hold the first frame, then play (and again each time it ends)
-  const playFromTop = () => {
-    clearTimeout(holdTimer);
-    video.pause();
-    video.currentTime = 0;
-    holding = true;
-    holdTimer = window.setTimeout(() => {
-      holding = false;
-      if (helpDialog.open) video.play().catch(() => {}); // autoplay can be blocked (e.g. Low Power Mode): the poster shows
-    }, HOLD_MS);
-  };
-  video.addEventListener("ended", () => {
-    if (helpDialog.open) playFromTop();
-  });
   const start = () => {
-    playFromTop();
+    video.currentTime = 0;
+    video.play().catch(() => {}); // autoplay can be blocked (e.g. Low Power Mode): the poster shows
     requestAnimationFrame(sync);
   };
   new MutationObserver(() => {
     if (helpDialog.open) start();
-    else {
-      clearTimeout(holdTimer);
-      video.pause();
-    }
+    else video.pause();
   }).observe(helpDialog, { attributes: true, attributeFilter: ["open"] });
   if (helpDialog.open) start();
 }

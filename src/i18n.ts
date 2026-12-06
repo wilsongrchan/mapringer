@@ -340,8 +340,8 @@ const en = {
   tutReady: "You're ready!",
   tutPlay: "Play today's rings →",
   tutAgain: "Try another practice ring",
-  // My World (the stats dialog's tab: what you've explored and your ring trophies; trophies.ts, world-view.ts)
-  myWorldTab: "My World",
+  // My World, its tab called Trophies (the stats dialog's tab: what you've explored and your ring trophies; trophies.ts, world-view.ts)
+  myWorldTab: "Trophies",
   worldRegions: (v: Vars) => `<strong>${v.regions}</strong> countries & regions`,
   worldArea: (v: Vars) => `<strong>${v.area}</strong> km² explored`,
   worldLoading: "Working out where you've been…",
@@ -709,7 +709,7 @@ const zh: Record<Key, Entry> = {
   tutReady: "準備好了！",
   tutPlay: "開始今日挑戰 →",
   tutAgain: "再練一次",
-  myWorldTab: "我的世界",
+  myWorldTab: "獎圈",
   worldRegions: (v: Vars) => `<strong>${v.regions}</strong> 個國家和地區`,
   worldArea: (v: Vars) => `已探索 <strong>${v.area}</strong> 平方公里`,
   worldLoading: "正在計算你去過的地方…",

@@ -1034,106 +1034,6 @@ dialog:modal {
   background: #0b111c;
 }
 
-/* the demo's challenge, like the game's question card */
-.demo-challenge {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: var(--card);
-  box-shadow: var(--shadow);
-  font-size: calc(12px * var(--ts));
-  white-space: nowrap;
-}
-
-.demo-challenge strong {
-  color: var(--accent);
-}
-
-.demo-ui {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  display: flex;
-  justify-content: center;
-  font-size: calc(12px * var(--ts));
-}
-
-.demo-btn,
-.demo-result {
-  position: absolute;
-  bottom: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-/* overlay phases follow the video's clock (main.ts sets data-phase) */
-/* a small copy of the game's solid orange Lock in button, bottom right */
-.demo-btn {
-  left: auto;
-  right: 0;
-  width: 54px;
-  height: 54px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 50%;
-  background: #cc4520;
-  color: #fff;
-  font-size: calc(9.5px * var(--ts));
-  font-weight: 800;
-  box-shadow: 0 0 10px rgba(228, 87, 46, 0.45), 0 2px 6px rgba(0, 0, 0, 0.35);
-  transition: transform 0.15s, opacity 0.2s, box-shadow 0.15s;
-}
-
-.demo-result {
-  background: var(--card);
-  color: var(--fg);
-  box-shadow: var(--shadow);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.25s, transform 0.25s;
-}
-
-.demo[data-phase="lock"] .demo-btn {
-  transform: scale(0.88);
-  box-shadow: 0 0 16px 4px rgba(228, 87, 46, 0.7), 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-
-.demo[data-phase="result"] .demo-btn,
-.demo[data-phase="end"] .demo-btn {
-  opacity: 0;
-}
-
-.demo[data-phase="result"] .demo-result {
-  opacity: 1;
-  transform: none;
-}
-
-/* step 1 (the opening hold): the ring size and target pulse in the banner */
-.demo[data-phase="rules"] .demo-challenge strong {
-  border-radius: 4px;
-  animation: demo-look 0.8s ease-in-out infinite alternate;
-}
-
-@keyframes demo-look {
-  from { background: rgba(228, 87, 46, 0); }
-  to { background: rgba(228, 87, 46, 0.3); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .demo[data-phase="rules"] .demo-challenge strong {
-    animation: none;
-    background: rgba(228, 87, 46, 0.25);
-  }
-}
-
 /* steps light up with the clip */
 .demo-steps {
   margin: 0 0 8px;
@@ -5236,7 +5136,8 @@ dialog.card {
 }
 
 /* the sticky title bar of a scrolling dialog: clear (a fill of its own shows as a band) until
-   the dialog scrolls, then the glass's fill, so the words scrolling under it don't show (glass.ts) */
+   the dialog scrolls, then the glass's fill (twice over), so the words scrolling under it barely
+   show (glass.ts) */
 dialog.card .dialog-head {
   background: transparent;
   -webkit-backdrop-filter: none;
@@ -5244,10 +5145,18 @@ dialog.card .dialog-head {
   transition: background 0.15s;
 }
 
+/* (no blur of its own: a blur stops on a hard line, and cuts the words along it) Its bottom edge
+   fades, so words slide softly under it: the bar reaches 14 px lower (taking back the same from
+   the gap under it, so nothing moves) and those 14 px fade out. */
+dialog.card .dialog-head {
+  padding-bottom: 24px;
+  margin-bottom: -6px;
+}
+
 dialog.card.scrolled .dialog-head {
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  background:
+    linear-gradient(var(--glass-fill) calc(100% - 14px), transparent),
+    linear-gradient(var(--glass-fill) calc(100% - 14px), transparent);
 }
 
 /* on the clearer glass, grey words need to be a little darker (light mode) */
