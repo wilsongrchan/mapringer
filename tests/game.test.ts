@@ -604,3 +604,149 @@ describe("leaderboard ranking", async () => {
     expect(v.status === "ok" && [v.total, v.rows.map((r) => r.name)]).toEqual([3, ["a", "me"]]);
   });
 });
+
+describe("exploring and ring trophies", async () => {
+  const { Explored, COARSE_W, encodeFootprint, decodeFootprint, REGION_LIST } = await import("../src/explore");
+  const { computeTrophies, nextTier, SHELVED_ONE_OFFS } = await import("../src/trophies");
+  const idx = (id: string) => REGION_LIST.findIndex((r) => r.id === id) + 1;
+  type G = import("../src/puzzle").Grade;
+  const fact = (day: number, stage: number, o: Partial<{ grade: G; regions: number[]; areaAfter: number; lat: number; target: number }> = {}) => ({
+    day, stage, lat: o.lat ?? 10, lng: 0, grade: o.grade ?? ("good" as G), target: o.target ?? 1e6, regions: o.regions ?? [], areaAfter: o.areaAfter ?? 0,
+  });
+  const fullDay = (day: number, grade: G = "good") => [0, 1, 2].map((s) => fact(day, s, { grade }));
+
+  it("merges overlapping rings: a 1′ cell or a whole 5′ cell counts once", () => {
+    const e = new Explored();
+    const row = 1080; // at the equator
+    const a = e.add({ regions: [], fine: new Map([[row * COARSE_W + 10, 0b111]]) });
+    expect(e.add({ regions: [], fine: new Map([[row * COARSE_W + 10, 0b110]]) })).toBe(0); // the same cells again
+    expect(e.add({ regions: [], fine: new Map([[row * COARSE_W + 10, 0b1000]]) })).toBeCloseTo(a / 3, 6); // one new cell
+    // a big ring covering the whole 5′ cell: only its other land cells add
+    const before = e.km2;
+    e.add({ regions: [], coarse: [[row * COARSE_W + 10, 25]] });
+    expect(e.km2 - before).toBeCloseTo((a / 3) * 21, 6);
+    expect(e.add({ regions: [], fine: new Map([[row * COARSE_W + 10, 1 << 20]]) })).toBe(0); // inside a whole cell
+    expect(a / 3).toBeCloseTo(3.43, 1); // a 1′ cell at the equator is about 3.4 km²
+  });
+
+  it("saves a small ring's footprint and reads it back", () => {
+    const fp = { regions: [3, 45], fine: new Map([[123456, 0x1ffffff], [7, 1]]) };
+    expect(decodeFootprint(encodeFootprint(fp))).toEqual(fp);
+  });
+
+  it("earns tiers in order and remembers the day each was reached", () => {
+    const rings = [];
+    for (let d = 1; d <= 8; d++) rings.push(...fullDay(d));
+    const t = computeTrophies(rings);
+    const streak = t.tracks.find((s) => s.def.id === "streak")!;
+    expect(streak.tier).toBe(0); // 8 days in a row: bronze (7)
+    expect(streak.earned).toEqual([7, null, null, null]);
+    expect(nextTier(streak)).toEqual({ tier: 1, need: 30 });
+  });
+
+  it("keeps a streak trophy after the streak breaks", () => {
+    const rings = [];
+    for (let d = 1; d <= 7; d++) rings.push(...fullDay(d));
+    rings.push(...fullDay(20), fact(21, 0)); // a gap, then a half-played day
+    const streak = computeTrophies(rings).tracks.find((s) => s.def.id === "streak")!;
+    expect(streak.tier).toBe(0);
+  });
+
+  it("counts bullseyes, perfect days and countries & regions", () => {
+    const t = computeTrophies([
+      ...fullDay(1, "bullseye"),
+      fact(2, 0, { grade: "bullseye", regions: [idx("FRA"), idx("DEU")] }),
+      fact(2, 1, { regions: [idx("FRA")] }),
+    ]);
+    const get = (id: string) => t.tracks.find((s) => s.def.id === id)!;
+    expect(get("bullseye").value).toBe(4);
+    expect(get("perfect").value).toBe(1);
+    expect(get("perfect").earned[0]).toBe(1);
+    expect(get("passport").value).toBe(2);
+    expect(t.regions).toHaveLength(2);
+  });
+
+  it("explorer uses the merged area", () => {
+    const t = computeTrophies([fact(1, 0, { areaAfter: 200_000 }), fact(2, 0, { areaAfter: 260_000 })]);
+    const ex = t.tracks.find((s) => s.def.id === "explorer")!;
+    expect(ex.earned[0]).toBe(2);
+  });
+
+  it("ring collector counts every daily ring, days in a row or not", () => {
+    const rings = [fact(1, 0), fact(1, 1), fact(5, 0), fact(9, 2)];
+    const rc = computeTrophies(rings).tracks.find((s) => s.def.id === "rings")!;
+    expect(rc.value).toBe(4);
+    expect(rc.earned[0]).toBe(1); // bronze: the first ring
+    expect(rc.earned[1]).toBeNull(); // silver needs 30
+  });
+
+  it("one-off rings", () => {
+    const islands = REGION_LIST.map((r, i) => (r.island ? i + 1 : 0)).filter(Boolean).slice(0, 5);
+    const t = computeTrophies([
+      fact(1, 0, { regions: [idx("FRA"), idx("DEU"), idx("CHE")] }), // border jumper
+      fact(2, 0, { lat: 20 }),
+      fact(2, 1, { lat: -5 }), // both sides of the equator on one day
+      fact(3, 0, { grade: "bullseye", target: 15_000 }),
+      fact(4, 0, { regions: islands }), // island hopper
+    ]);
+    const when = (id: string) => t.oneOffs.find((o) => o.def.id === id)!.earned;
+    expect([when("border"), when("hemis"), when("island")]).toEqual([1, 2, 4]);
+  });
+
+  it("shelved one-offs aren't awarded, but their rules still work", () => {
+    const t = computeTrophies([fact(3, 0, { grade: "bullseye", target: 15_000, regions: [idx("ATA")] })]);
+    expect(t.oneOffs.map((o) => o.def.id)).toEqual(["border", "island", "hemis"]);
+    const shelf = (id: string) => SHELVED_ONE_OFFS.find((o) => o.id === id)!;
+    const r = fact(3, 0, { grade: "bullseye", target: 15_000, regions: [idx("ATA")] });
+    expect(shelf("ghost").test(r, [r], {} as never)).toBe(true);
+    expect(shelf("edge").test(r, [r], {} as never)).toBe(true);
+  });
+});
+
+const REGIONS_TIF = "public/hints/regions.tif";
+describe.skipIf(!existsSync(REGIONS_TIF))("footprints on the real regions grid", async () => {
+  const { fineFootprint, coarseFootprint, regionOf, Explored } = await import("../src/explore");
+  async function block(file: string, center: LngLat, radiusKm: number) {
+    const image = await (await fromFile(file)).getImage();
+    const [originLng, originLat] = image.getOrigin();
+    const grid = { originLng, originLat, res: image.getResolution()[0], width: image.getWidth(), height: image.getHeight() };
+    const segs = circleWindows(grid, center, radiusKm);
+    const { row0, rows } = segs[0].window;
+    const cols = segs.reduce((n, s) => n + s.window.cols, 0);
+    const values = new Float32Array(rows * cols);
+    let off = 0;
+    for (const s of segs) {
+      const w = s.window;
+      const data = (await image.readRasters({ window: [w.col0, w.row0, w.col0 + w.cols, w.row0 + w.rows], samples: [0], interleave: true })) as unknown as ArrayLike<number>;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < w.cols; c++) values[r * cols + off + c] = data[r * w.cols + c];
+      off += w.cols;
+    }
+    return { grid, row0, col0: segs[0].logicalCol0, rows, cols, values };
+  }
+  const ids = (fp: { regions: number[] }) => fp.regions.map((v) => regionOf(v)!.id).sort();
+
+  it("a ring in Hong Kong touches Hong Kong (and Shenzhen's China), not Macao across the sea", async () => {
+    const c = { lat: 22.3, lng: 114.17 };
+    expect(ids(fineFootprint(await block(REGIONS_TIF, c, 30), c, 30))).toEqual(["CHN", "HKG"]);
+  });
+
+  it("a small ring on Vatican City finds it", async () => {
+    const c = { lat: 41.903, lng: 12.453 };
+    expect(ids(fineFootprint(await block(REGIONS_TIF, c, 3), c, 3))).toEqual(["ITA", "VAT"]);
+  });
+
+  it("a ring's land area is about its land share of πr²", async () => {
+    const c = { lat: 47, lng: 2.5 }; // inland France
+    const fp = fineFootprint(await block(REGIONS_TIF, c, 50), c, 50);
+    const e = new Explored();
+    e.add(fp);
+    expect(e.km2 / (Math.PI * 50 * 50)).toBeCloseTo(1, 1);
+  });
+
+  it("a big ring crossing the antimeridian reads both sides (5′ grid)", async () => {
+    const c = { lat: -17, lng: 179.5 }; // Fiji
+    const fp = coarseFootprint(await block("public/hints/regions_5x.tif", c, 500), c, 500);
+    expect(ids(fp)).toContain("FJI");
+    expect(fp.coarse!.length).toBeGreaterThan(0);
+  });
+});

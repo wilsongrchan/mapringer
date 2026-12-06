@@ -302,6 +302,8 @@
             <div class="day-total"><span data-i18n="dayTotal">Today</span> <strong id="day-total"></strong></div>
             <div class="next" id="next-info" hidden><span data-i18n="nextRingIn">Next ring in</span> <span id="countdown"></span></div>
             <button class="streak-line" id="streak-line" hidden></button>
+            <!-- trophies the day's rings earned (world-view.ts trophiesNewOn): tap for the celebration -->
+            <button class="streak-line trophy-line" id="trophy-line" hidden></button>
           </div>
           <div class="day-btns">
             <button id="replay-btn" data-i18n="otherMaps" data-i18n-label="otherMapsLabel" hidden>Other maps</button>
@@ -430,9 +432,10 @@
     <!-- stats from the rings saved in this browser (main.ts openStats, stats-view.ts) -->
     <dialog id="stats-dialog" class="card stats" tabindex="-1">
       <div class="dialog-head">
-        <!-- your stats | friends (friends-view.ts); with no accounts (the test site) only the first shows, as the title -->
+        <!-- your stats | My World (world-view.ts) | friends (friends-view.ts) | leaderboard; with no accounts (the test site) the last two are hidden -->
         <h2 class="stats-tabs" role="tablist">
-          <button role="tab" id="tab-stats" aria-selected="true" aria-controls="stats-pane" data-i18n="statsTitle">Your stats</button>
+          <button role="tab" id="tab-stats" aria-selected="true" aria-controls="stats-pane" data-i18n="statsTitle">Stats</button>
+          <button role="tab" id="tab-world" aria-selected="false" aria-controls="world-pane" data-i18n="myWorldTab">My World</button>
           <button role="tab" id="tab-friends" aria-selected="false" aria-controls="friends-pane" data-i18n="friendsTab" hidden>Friends</button>
           <button role="tab" id="tab-board" aria-selected="false" aria-controls="board-pane" data-i18n="boardTab" hidden>Leaderboard</button>
         </h2>
@@ -447,6 +450,8 @@
         </div>
         <div class="dialog-actions"><button id="stats-practice" data-i18n="practice">Practice</button></div>
       </div>
+      <!-- My World: what you've explored and your ring trophies (world-view.ts) -->
+      <div id="world-pane" class="world" role="tabpanel" aria-labelledby="tab-world" hidden></div>
       <div id="friends-pane" class="friends" role="tabpanel" aria-labelledby="tab-friends" hidden></div>
       <div id="board-pane" class="friends board" role="tabpanel" aria-labelledby="tab-board" hidden></div>
     </dialog>

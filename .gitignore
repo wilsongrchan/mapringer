@@ -6,3 +6,13 @@ public/data/*.tif
 .DS_Store
 .vercel
 .env*
+
+# trophy art working files: rebuilt by art/trophies/build.py, and too big for GitHub (Blender scenes ~200 MB)
+art/**/*.blend
+art/**/*.blend1
+art/**/*.glb
+art/trophies/renders/editor/
+art/trophies/icons.svg.bak
+# the landing artwork's Illustrator source (~100 MB): kept on the owner's computer, not in git
+MapRinger Landing.ai
+~ai-*.tmp

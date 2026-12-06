@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coin icons</title>
+<!--
+  The coin icon editor (the Coin icons tab of dev/trophies.html). Edits the coins' centre icons in
+  art/trophies/icons.svg (the ic-<name>-coin symbols, made from ic-<name> the first time), shows them as the
+  coin engraves them (strokes as double lines, filled shapes hatched, the inside of outlines lightly
+  hatched), saves, and asks the dev server (vite.config.ts) to render in Blender.
+  Coordinates are the icons' own 0–200 box; the coin scales each icon to fit its centre, centred on 100,100.
+-->
+<style>
+  :root { --ink: #6b4e1e; --field: #f1e3c4; --sel: #1c7ed6; --line: #ddd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #222; background: #f4f2ee; display: grid; grid-template-columns: 150px 1fr 330px; height: 100vh; overflow: hidden; }
+  button, select, input { font: inherit; }
+  button { padding: 4px 9px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:hover { border-color: #999; } button:disabled { opacity: .45; cursor: default; }
+  button.on { border-color: #e8590c; color: #e8590c; }
+  button.primary { background: #e8590c; color: #fff; border-color: #e8590c; }
+  #coins { overflow: auto; padding: 10px 8px; border-right: 1px solid var(--line); background: #fff; }
+  #coins h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin: 10px 4px 4px; }
+  .coin { display: flex; gap: 8px; align-items: center; width: 100%; padding: 4px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; }
+  .coin.on { border-color: #e8590c; background: #fff4ec; }
+  .coin svg { width: 36px; height: 36px; background: var(--field); border-radius: 50%; flex: none; }
+  .coin .dirty { color: #e8590c; }
+  #mid { display: flex; flex-direction: column; min-width: 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fff; }
+  .bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .bar label { display: flex; gap: 4px; align-items: center; color: #555; }
+  #wrap { flex: 1; position: relative; min-height: 0; }
+  #cv { width: 100%; height: 100%; display: block; background: #e9e6df; touch-action: none; user-select: none; }
+  #help { font-size: 12px; color: #777; padding: 6px 10px; border-top: 1px solid var(--line); background: #fff; }
+  #side { overflow: auto; border-left: 1px solid var(--line); background: #fff; padding: 10px; }
+  #side h3 { font-size: 12px; margin: 14px 0 6px; color: #555; }
+  #side h3:first-child { margin-top: 0; }
+  #shapes { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; max-height: 210px; overflow: auto; }
+  #shapes li { display: flex; justify-content: space-between; padding: 5px 8px; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+  #shapes li.on { background: #e7f1fb; }
+  #shapes li small { color: #888; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+  .num { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .widthrow { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr 60px; gap: 6px; align-items: center; }
+  .widthrow input[type=number] { padding: 3px 5px; border: 1px solid #ccc; border-radius: 5px; }
+  .num label { display: flex; gap: 4px; align-items: center; } .num input { width: 100%; padding: 3px 5px; border: 1px solid #ccc; border-radius: 5px; }
+  textarea { width: 100%; height: 150px; font: 11px/1.35 ui-monospace, monospace; border: 1px solid #ccc; border-radius: 6px; padding: 6px; }
+  #render img { width: 100%; border-radius: 8px; display: block; margin-top: 6px; background: #f6f6f6; }
+  #status { color: #666; font-size: 12px; margin-left: auto; }
+  #log { white-space: pre-wrap; font: 11px/1.35 ui-monospace, monospace; color: #555; margin-top: 6px; }
+  .muted { color: #888; font-size: 12px; }
+</style>
+</head>
+<body>
+<nav id="coins"></nav>
+<section id="mid">
+  <div class="bar">
+    <b id="title">passport</b><span class="sep"></span>
+    <span class="muted">Add</span>
+    <button id="pen" title="Click to place points; drag while placing to pull out a curve; click the first point to close; Enter or Esc to finish">✒️ Pen</button>
+    <button data-add="curve" title="A curved line, ready to shape">Curve</button>
+    <button data-add="path">Path</button><button data-add="circle">Circle</button><button data-add="ellipse">Ellipse</button><button data-add="rect">Rect</button>
+    <span class="sep"></span>
+    <span class="muted">Align</span>
+    <button id="alignH" title="Centre left–right on the coin (the selected shape, or the whole icon)">⇔ Centre</button>
+    <button id="alignV" title="Centre top–bottom on the coin (the selected shape, or the whole icon)">⇕ Middle</button>
+    <span class="sep"></span>
+    <span class="muted">Reflect</span>
+    <button id="flipH" title="Flip left–right in place (the selected shape, or the whole icon)">⇋ Flip</button>
+    <button id="flipV" title="Flip top–bottom in place (the selected shape, or the whole icon)">⇵ Flip</button>
+    <button id="mirH" title="A mirrored copy on the other side of the coin's centre line, left–right (the selected shape)">⇋ Mirror copy</button>
+    <button id="mirV" title="A mirrored copy on the other side of the coin's centre line, top–bottom (the selected shape)">⇵ Mirror copy</button>
+    <span class="sep"></span>
+    <button id="undo" title="⌘Z">Undo</button><button id="redo" title="⇧⌘Z">Redo</button>
+    <span class="sep"></span>
+    <label>Snap <select id="snap"><option value="0">off</option><option value="0.5">0.5</option><option value="1" selected>1</option><option value="2.5">2.5</option></select></label>
+    <label title="The rest of the coin, to scale: rim, denticles, ripples, the two frames, the polished centre"><input type="checkbox" id="guide" checked> Whole coin</label>
+    <label>Show <select id="look"><option value="engraved">as engraved</option><option value="flat">flat</option></select></label>
+    <span class="sep"></span>
+    <button id="save" class="primary" title="⌘S">Save</button>
+    <span id="status"></span>
+  </div>
+  <div id="wrap"><svg id="cv" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div id="help">✒️ Pen draws a new line: click for corners, drag for curves. Click a shape to select it, drag it to move it. Drag the square points and round handles. Double-click a selected path's line to add a point; ⌥-click a point to switch it between curve and corner; Delete (or the Delete point button) removes the selected point, or the shape if no point is selected. Arrows nudge, ⌘D duplicates, scroll to zoom, drag the background to pan. A rectangle's dashed handle above it sets how rounded its corners are.</div>
+</section>
+<aside id="side">
+  <h3>Shapes <span class="muted">(drawn in this order)</span></h3>
+  <ul id="shapes"></ul>
+  <div class="row">
+    <button id="fill">Filled ⇄ outline</button><button id="closep">Close / open path</button>
+  </div>
+  <div class="row">
+    <button id="up">↑</button><button id="down">↓</button><button id="dup">Duplicate</button><button id="del">Delete</button>
+  </div>
+  <h3>Selected</h3>
+  <div id="inspect" class="num"><span class="muted">Nothing selected</span></div>
+  <h3>Icon</h3>
+  <div class="row"><button id="revert">Revert to saved</button><button id="frombase">Start from the plain icon</button></div>
+  <p class="muted" id="extnote"></p>
+  <h3>SVG source <span class="muted">(edit, then Apply)</span></h3>
+  <textarea id="src" spellcheck="false"></textarea>
+  <div class="row"><button id="apply">Apply source</button><span class="muted">absolute or relative M L H V C S Q Z; circle, ellipse, rect</span></div>
+  <h3>Blender</h3>
+  <div id="render">
+    <div class="row">
+      <select id="tier"><option>bronze</option><option>silver</option><option selected>gold</option><option>diamond</option><option>special</option></select>
+      <button id="renderBtn">Save &amp; render</button>
+    </div>
+    <p class="muted">About a minute: this coin on that ring, close up.</p>
+    <img id="renderImg" hidden alt="">
+    <div class="row"><button id="publish">Update the game's images &amp; 3D</button></div>
+    <p class="muted">Re-renders this coin on every ring (a one-off: the special ring) into public/trophies, a few minutes.</p>
+    <div id="log"></div>
+  </div>
+</aside>
+<script type="module">
+const COINS = ["rings", "passport", "explorer", "bullseye", "streak", "perfect", "border", "island", "hemis"]; // (Ghost town and Edge of the world are shelved)
+const ONE_OFF = new Set(["border", "island", "hemis"]);
+const NAMES = { rings: "Ring collector", passport: "Passport", explorer: "Explorer", bullseye: "Bullseye", streak: "Streak", perfect: "Perfect day", border: "Border jumper", island: "Island hopper", hemis: "Both sides", ghost: "Ghost town", edge: "Edge of the world" };
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const cv = $("cv");
+
+// ---------------- the icons file ----------------
+let svgText = "";
+const state = {}; // coin -> { shapes, undo: [], redo: [], dirty }
+async function loadFile() {
+  svgText = await (await fetch(`/art/trophies/icons.svg?t=${Date.now()}`, { cache: "no-store" })).text();
+}
+const doc = () => new DOMParser().parseFromString(svgText, "image/svg+xml");
+function symbolShapes(name, d = doc()) {
+  const sym = d.getElementById(`ic-${name}-coin`) || d.getElementById(`ic-${name}`);
+  return sym ? readElements(sym) : [];
+}
+/** The build's reading of an icon: fill="currentColor" (own or from a <g>) means filled. */
+function readElements(root) {
+  const out = [];
+  const warn = [];
+  (function walk(el, fill, sw0) {
+    for (const c of el.children) {
+      const f = c.getAttribute("fill") ?? fill;
+      const sw = parseFloat(c.getAttribute("stroke-width") ?? sw0) || 5;
+      const filled = f === "currentColor";
+      const n = (k) => parseFloat(c.getAttribute(k) || "0");
+      switch (c.tagName.toLowerCase()) {
+        case "g": walk(c, f, sw); break;
+        case "circle": out.push({ type: "circle", cx: n("cx"), cy: n("cy"), r: n("r"), fill: filled, sw }); break;
+        case "ellipse": out.push({ type: "ellipse", cx: n("cx"), cy: n("cy"), rx: n("rx"), ry: n("ry"), fill: filled, sw }); break;
+        case "rect": out.push({ type: "rect", x: n("x"), y: n("y"), w: n("width"), h: n("height"), r: n("rx") || n("ry"), fill: filled, sw }); break;
+        case "path": out.push({ type: "path", subs: parseD(c.getAttribute("d") || "", warn), fill: filled, sw }); break;
+      }
+    }
+  })(root, "", 5);
+  if (warn.length) setStatus(warn[0]);
+  return out;
+}
+function parseD(d, warn = []) {
+  const toks = d.match(/[a-df-zA-DF-Z]|-?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g) || [];
+  const subs = [];
+  let i = 0, cmd = "", cur = { x: 0, y: 0 }, start = null, sub = null, lastC = null, lastQ = null;
+  const num = () => parseFloat(toks[i++]);
+  const node = (x, y) => ({ x, y, i: null, o: null });
+  while (i < toks.length) {
+    if (/[a-zA-Z]/.test(toks[i])) cmd = toks[i++];
+    const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+    const ox = rel ? cur.x : 0, oy = rel ? cur.y : 0;
+    if (C === "Z") {
+      if (sub) {
+        const f = sub.nodes[0], l = sub.nodes[sub.nodes.length - 1];
+        if (sub.nodes.length > 1 && Math.hypot(f.x - l.x, f.y - l.y) < 1e-6) { f.i = l.i; sub.nodes.pop(); }
+        sub.closed = true; cur = { x: f.x, y: f.y };
+      }
+      sub = null; lastC = lastQ = null; continue;
+    }
+    if (C === "M") {
+      const x = num() + ox, y = num() + oy;
+      sub = { nodes: [node(x, y)], closed: false }; subs.push(sub); cur = { x, y }; start = cur;
+      cmd = rel ? "l" : "L"; lastC = lastQ = null; continue;
+    }
+    if (!sub) { sub = { nodes: [node(cur.x, cur.y)], closed: false }; subs.push(sub); }
+    const last = sub.nodes[sub.nodes.length - 1];
+    let x, y, c1 = null, c2 = null;
+    if (C === "L") { x = num() + ox; y = num() + oy; }
+    else if (C === "H") { x = num() + ox; y = cur.y; }
+    else if (C === "V") { x = cur.x; y = num() + oy; }
+    else if (C === "C") { c1 = { x: num() + ox, y: num() + oy }; c2 = { x: num() + ox, y: num() + oy }; x = num() + ox; y = num() + oy; }
+    else if (C === "S") { c1 = lastC ? { x: 2 * cur.x - lastC.x, y: 2 * cur.y - lastC.y } : { ...cur }; c2 = { x: num() + ox, y: num() + oy }; x = num() + ox; y = num() + oy; }
+    else if (C === "Q" || C === "T") {
+      const q = C === "Q" ? { x: num() + ox, y: num() + oy } : lastQ ? { x: 2 * cur.x - lastQ.x, y: 2 * cur.y - lastQ.y } : { ...cur };
+      x = num() + ox; y = num() + oy;
+      c1 = { x: cur.x + (2 / 3) * (q.x - cur.x), y: cur.y + (2 / 3) * (q.y - cur.y) };
+      c2 = { x: x + (2 / 3) * (q.x - x), y: y + (2 / 3) * (q.y - y) }; lastQ = q;
+    } else if (C === "A") { i += 5; x = num() + ox; y = num() + oy; warn.push("Arcs (A) aren't supported: drawn as straight lines"); }
+    else { i++; continue; }
+    if (C !== "Q" && C !== "T") lastQ = null;
+    lastC = c2;
+    if (c1) last.o = c1;
+    const nn = node(x, y); if (c2) nn.i = c2;
+    sub.nodes.push(nn); cur = { x, y };
+  }
+  return subs.filter((s) => s.nodes.length > 1);
+}
+const f2 = (v) => String(+(+v).toFixed(2));
+const pt = (p) => `${f2(p.x)},${f2(p.y)}`;
+function subD(s) {
+  const n = s.nodes; let d = `M${pt(n[0])}`;
+  const seg = (a, b) => (a.o || b.i ? ` C${pt(a.o || a)} ${pt(b.i || b)} ${pt(b)}` : ` L${pt(b)}`);
+  for (let k = 1; k < n.length; k++) d += seg(n[k - 1], n[k]);
+  if (s.closed) { const a = n[n.length - 1], b = n[0]; if (a.o || b.i) d += seg(a, b); d += " Z"; }
+  return d;
+}
+function elementSvg(s) {
+  const a = `fill="${s.fill ? "currentColor" : "none"}"${(s.sw ?? 5) !== 5 ? ` stroke-width="${f2(s.sw)}"` : ""}`;
+  if (s.type === "circle") return `<circle cx="${f2(s.cx)}" cy="${f2(s.cy)}" r="${f2(s.r)}" ${a}></circle>`;
+  if (s.type === "ellipse") return `<ellipse cx="${f2(s.cx)}" cy="${f2(s.cy)}" rx="${f2(s.rx)}" ry="${f2(s.ry)}" ${a}></ellipse>`;
+  if (s.type === "rect") return `<rect x="${f2(s.x)}" y="${f2(s.y)}" width="${f2(s.w)}" height="${f2(s.h)}"${s.r > 0 ? ` rx="${f2(s.r)}"` : ""} ${a}></rect>`;
+  return `<path d="${s.subs.map(subD).join(" ")}" ${a}></path>`;
+}
+const symbolSvg = (name, shapes) =>
+  `<symbol id="ic-${name}-coin" viewBox="0 0 200 200"><g stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${shapes.map(elementSvg).join("")}</g></symbol>`;
+
+// ---------------- geometry (as the build flattens it) ----------------
+function flatten(s) { // -> [{pts, closed, filled}]
+  const circ = (cx, cy, rx, ry) => Array.from({ length: 49 }, (_, i) => ({ x: cx + rx * Math.cos((2 * Math.PI * i) / 48), y: cy + ry * Math.sin((2 * Math.PI * i) / 48) }));
+  const sw = s.sw ?? 5;
+  if (s.type === "circle") return [{ pts: circ(s.cx, s.cy, s.r, s.r), closed: true, filled: s.fill, sw }];
+  if (s.type === "ellipse") return [{ pts: circ(s.cx, s.cy, s.rx, s.ry), closed: true, filled: s.fill, sw }];
+  if (s.type === "rect") {
+    const r = Math.min(s.r || 0, s.w / 2, s.h / 2);
+    if (r <= 0) return [{ pts: [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, { x: s.x + s.w, y: s.y + s.h }, { x: s.x, y: s.y + s.h }, { x: s.x, y: s.y }], closed: true, filled: s.fill, sw }];
+    const pts = []; // rounded corners, as the build draws them
+    for (const [cx, cy, a0] of [[s.x + s.w - r, s.y + r, -90], [s.x + s.w - r, s.y + s.h - r, 0], [s.x + r, s.y + s.h - r, 90], [s.x + r, s.y + r, 180]])
+      for (let k = 0; k <= 8; k++) { const an = ((a0 + (90 * k) / 8) * Math.PI) / 180; pts.push({ x: cx + r * Math.cos(an), y: cy + r * Math.sin(an) }); }
+    pts.push({ ...pts[0] });
+    return [{ pts, closed: true, filled: s.fill, sw }];
+  }
+  return s.subs.map((sub) => {
+    const n = sub.nodes, pts = [{ x: n[0].x, y: n[0].y }];
+    const seg = (a, b) => {
+      if (!(a.o || b.i)) return pts.push({ x: b.x, y: b.y });
+      const p1 = a.o || a, p2 = b.i || b;
+      for (let k = 1; k <= 12; k++) { const u = k / 12, v = 1 - u; pts.push({ x: v * v * v * a.x + 3 * v * v * u * p1.x + 3 * v * u * u * p2.x + u * u * u * b.x, y: v * v * v * a.y + 3 * v * v * u * p1.y + 3 * v * u * u * p2.y + u * u * u * b.y }); }
+    };
+    for (let k = 1; k < n.length; k++) seg(n[k - 1], n[k]);
+    if (sub.closed) { seg(n[n.length - 1], n[0]); pts.push({ x: n[0].x, y: n[0].y }); }
+    return { pts, closed: sub.closed && pts.length > 3, filled: s.fill, sw };
+  });
+}
+const polyD = (p) => "M" + p.pts.map(pt).join("L") + (p.closed ? "Z" : "");
+const area = (q) => { let a = 0; for (let i = 0; i < q.length - 1; i++) a += q[i].x * q[i + 1].y - q[i + 1].x * q[i].y; return Math.abs(a / 2); };
+const perim = (q) => { let p = 0; for (let i = 0; i < q.length - 1; i++) p += Math.hypot(q[i + 1].x - q[i].x, q[i + 1].y - q[i].y); return p; };
+
+// ---------------- editing state ----------------
+let coin = "passport", sel = { s: -1, sub: -1, n: -1 };
+const S = () => state[coin];
+const shapes = () => S().shapes;
+const clone = (o) => JSON.parse(JSON.stringify(o));
+function snapshot() { S().undo.push(clone(shapes())); if (S().undo.length > 200) S().undo.shift(); S().redo = []; }
+function changed() { S().dirty = true; draw(); }
+// unsaved edits are kept in this browser, so a page reload never loses them
+const DRAFTS = "coinIcons.drafts";
+function keepDrafts() {
+  const d = {};
+  for (const c of COINS) if (state[c]?.dirty) d[c] = state[c].shapes;
+  try { Object.keys(d).length ? localStorage.setItem(DRAFTS, JSON.stringify(d)) : localStorage.removeItem(DRAFTS); } catch {}
+}
+function setStatus(t) { $("status").textContent = t; }
+const snapV = (v) => { const g = +$("snap").value; return g ? Math.round(v / g) * g : +v.toFixed(2); };
+
+// ---------------- the rest of the coin (build.py medallion), to scale around the icon ----------------
+const COIN_FRAME = { rings: "wheat", passport: "laurel", explorer: "stars", bullseye: "gems", streak: "flames", perfect: "laurel", border: "stars", island: "wheat", hemis: "stars", ghost: "gems", edge: "gems" };
+function coinGuide(g, ext, look) {
+  const rf = 0.207, R = 0.23, K = ext / (rf * 0.54); // icon units per coin metre: the icon's reach fills 0.54 of the field
+  const at = (rad, phi) => ({ x: 100 + rad * K * Math.cos(phi), y: 100 - rad * K * Math.sin(phi) });
+  const C = "#b49556", soft = "#cdb98c", lw = 0.18;
+  const ring = (rad, attrs = {}) => el("circle", { cx: 100, cy: 100, r: rad * K, fill: "none", stroke: C, "stroke-width": lw, ...attrs }, g);
+  // the coin, its rim and the field
+  el("circle", { cx: 100, cy: 100, r: R * K, fill: "#e7d3a6", "fill-opacity": 0.82 }, g);
+  el("circle", { cx: 100, cy: 100, r: rf * K, fill: "#f1e3c4", "fill-opacity": 0.82 }, g);
+  ring(R, { "stroke-width": lw * 2 }); ring(rf);
+  // denticles inside the rim, and the hairline
+  for (let k = 0; k < 110; k++) { const p = at(rf * 0.955, (2 * Math.PI * k) / 110); el("circle", { cx: p.x, cy: p.y, r: 0.0024 * K, fill: soft }, g); }
+  ring(rf * 0.905, { "stroke-width": lw * 0.8 });
+  // the turned ripples, from the polished centre out to the hairline
+  for (let rr = rf * 0.6 + 0.0042; rr < rf * 0.885; rr += 0.0042) ring(rr, { stroke: soft, "stroke-width": lw * 0.6 });
+  // the two decorative frames, in this coin's motif
+  const style = COIN_FRAME[coin], rd = rf * 0.69, rd2 = rf * 0.825;
+  const motif = (rad, n, size, kind, off = 0) => {
+    for (let k = 0; k < n; k++) {
+      const phi = Math.PI / 2 + (2 * Math.PI * (k + off)) / n, p = at(rad, phi), deg = (-phi * 180) / Math.PI, sz = size * K;
+      const t = `translate(${p.x} ${p.y}) rotate(${deg})`;
+      if (kind === "star") el("path", { d: `M${sz},0 L${sz * 0.25},${sz * 0.25} L0,${sz} L${-sz * 0.25},${sz * 0.25} L${-sz},0 L${-sz * 0.25},${-sz * 0.25} L0,${-sz} L${sz * 0.25},${-sz * 0.25}Z`, fill: C, transform: t }, g);
+      else if (kind === "gem") el("path", { d: `M${sz * 1.4},0 L0,${sz * 0.7} L${-sz * 1.4},0 L0,${-sz * 0.7}Z`, fill: C, transform: t }, g);
+      else if (kind === "flame") el("path", { d: `M${sz * 1.6},0 C${sz * 0.6},${sz * 0.3} ${-sz * 0.2},${sz * 0.9} ${-sz * 0.8},0 C${-sz * 0.2},${-sz * 0.9} ${sz * 0.6},${-sz * 0.3} ${sz * 1.6},0Z`, fill: C, transform: t }, g);
+      else if (kind === "leaf") el("ellipse", { cx: 0, cy: 0, rx: sz * 0.5, ry: sz * 1.2, fill: C, transform: `${t} rotate(${k % 2 ? 35 : -35})` }, g);
+      else el("circle", { cx: p.x, cy: p.y, r: sz * 0.45, fill: C }, g);
+    }
+  };
+  if (style === "flames") { motif(rd, 18, 0.01, "flame"); motif(rd2, 32, 0.0055, "flame"); }
+  else if (style === "stars") { ring(rd); motif(rd, 16, 0.0085, "star"); motif(rd2, 72, 0.004, "dot"); }
+  else if (style === "gems") { ring(rd); motif(rd, 16, 0.0075, "gem"); motif(rd, 16, 0.003, "dot", 0.5); motif(rd2, 48, 0.0045, "gem"); }
+  else if (style === "wheat") { motif(rd, 34, 0.0065, "leaf"); motif(rd2, 64, 0.0035, "dot"); }
+  else { motif(rd, 26, 0.0075, "leaf"); motif(rd2, 56, 0.0055, "leaf"); }
+  // the polished disc the icon sits on
+  el("circle", { cx: 100, cy: 100, r: rf * 0.6 * K, fill: look === "engraved" ? "#f1e3c4" : "#fbf6ea", stroke: C, "stroke-width": lw, "stroke-dasharray": "0.8 0.8" }, g);
+  // labels
+  const label = (text, rad, phi) => { const p = at(rad, phi); const tx = el("text", { x: p.x, y: p.y, "font-size": 0.0062 * K, fill: "#8d7440", "text-anchor": "middle", "font-family": "system-ui" }, g); tx.textContent = text; };
+  label("rim", (rf + R) / 2, -Math.PI / 2 + 0.0); label("ripples", rf * 0.76, -Math.PI / 2); label(`frame: ${style}`, rd2, -Math.PI / 2 + 0.38);
+  label("polished centre", rf * 0.555, -Math.PI / 2 - 0.05);
+}
+
+// ---------------- drawing ----------------
+let view = { x: 50, y: 50, w: 100 };
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent?.append(e); return e; }
+function fitView() {
+  const r = cv.getBoundingClientRect(), asp = r.width / Math.max(1, r.height);
+  return asp >= 1 ? { x: view.x - (view.w * asp - view.w) / 2, y: view.y, w: view.w * asp, h: view.w } : { x: view.x, y: view.y - (view.w / asp - view.w) / 2, w: view.w, h: view.w / asp };
+}
+/** The icon as the coin engraves it (build.py medallion), or flat; in a <g>. */
+function renderIcon(g, shs, look, idp) {
+  const pieces = shs.flatMap(flatten);
+  if (!pieces.length) return 0;
+  let ext = 0; for (const p of pieces) for (const q of p.pts) ext = Math.max(ext, Math.hypot(q.x - 100, q.y - 100));
+  const ink = look === "flat" ? "#222" : "#6b4e1e";
+  const strokes = pieces.filter((p) => !(p.filled && p.closed));
+  const fills = pieces.filter((p) => p.filled && p.closed);
+  const opens = pieces.filter((p) => p.closed && !p.filled);
+  if (look === "flat") {
+    for (const p of fills) el("path", { d: polyD(p), fill: ink }, g);
+    for (const p of strokes) el("path", { d: polyD(p), fill: "none", stroke: ink, "stroke-width": 1.04 * p.sw, "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+    return ext;
+  }
+  const s_ = (0.207 * 0.54) / ext, hair = 0.0008 / s_, light = 0.003 / s_, dense = 0.0017 / s_, W = (p) => 0.52 * p.sw;
+  const defs = el("defs", {}, g);
+  const pat = (id, sp, ang) => { const p = el("pattern", { id, width: sp, height: sp, patternUnits: "userSpaceOnUse", patternTransform: `rotate(${ang})` }, defs); el("rect", { x: 0, y: sp / 2 - hair * 0.8, width: sp, height: hair * 1.6, fill: ink }, p); };
+  pat(idp + "hl", light, -45); pat(idp + "hd", dense, 45); pat(idp + "hx", dense, -45);
+  const small = (p) => (2 * area(p.pts)) / Math.max(perim(p.pts), 1e-9) < dense * 2.6;
+  const big = fills.filter((p) => !small(p));
+  const strokeClear = (m) => { for (const p of strokes) el("path", { d: polyD(p), fill: "none", stroke: "#000", "stroke-width": 2 * (W(p) + hair * 3.5), "stroke-linecap": "round", "stroke-linejoin": "round" }, m); };
+  const fillClear = (m) => { for (const p of big) el("path", { d: polyD(p), fill: "none", stroke: "#000", "stroke-width": hair * 7 }, m); };
+  const R = { x: 0, y: 0, width: 200, height: 200 };
+  // light hatching inside outlines (even-odd), not in filled shapes, clear of the strokes
+  const mo = el("mask", { id: idp + "mo", maskUnits: "userSpaceOnUse", ...R }, defs);
+  el("rect", { ...R, fill: "#000" }, mo);
+  if (opens.length) el("path", { d: opens.map(polyD).join(" "), "fill-rule": "evenodd", fill: "#fff" }, mo);
+  for (const p of big) el("path", { d: polyD(p), fill: "#000" }, mo);
+  strokeClear(mo); fillClear(mo);
+  el("rect", { ...R, fill: `url(#${idp}hl)`, mask: `url(#${idp}mo)` }, g);
+  // dense hatching in filled shapes; cross-hatched where two overlap
+  const mf = el("mask", { id: idp + "mf", maskUnits: "userSpaceOnUse", ...R }, defs);
+  el("rect", { ...R, fill: "#000" }, mf);
+  for (const p of big) el("path", { d: polyD(p), fill: "#fff" }, mf);
+  fillClear(mf); strokeClear(mf);
+  el("rect", { ...R, fill: `url(#${idp}hd)`, mask: `url(#${idp}mf)` }, g);
+  const mx = el("mask", { id: idp + "mx", maskUnits: "userSpaceOnUse", ...R }, defs);
+  el("rect", { ...R, fill: "#000" }, mx);
+  big.forEach((p, i) => {
+    const cp = el("clipPath", { id: `${idp}c${i}` }, defs); el("path", { d: polyD(p) }, cp);
+    big.forEach((q, j) => { if (j > i) el("path", { d: polyD(q), fill: "#fff", "clip-path": `url(#${idp}c${i})` }, mx); });
+  });
+  fillClear(mx); strokeClear(mx);
+  el("rect", { ...R, fill: `url(#${idp}hx)`, mask: `url(#${idp}mx)` }, g);
+  // strokes: their two edges (the union outlined once)
+  for (const p of strokes) el("path", { d: polyD(p), fill: "none", stroke: ink, "stroke-width": 2 * (W(p) + hair), "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+  for (const p of strokes) el("path", { d: polyD(p), fill: "none", stroke: "#f1e3c4", "stroke-width": Math.max(0, 2 * (W(p) - hair)), "stroke-linecap": "round", "stroke-linejoin": "round" }, g);
+  // filled shapes' hairline outlines; tiny ones a solid dot
+  for (const p of fills) el("path", small(p) ? { d: polyD(p), fill: ink, stroke: ink, "stroke-width": hair * 2 } : { d: polyD(p), fill: "none", stroke: ink, "stroke-width": hair * 2 }, g);
+  return ext;
+}
+function draw() {
+  const vb = fitView();
+  cv.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  cv.replaceChildren();
+  const look = $("look").value;
+  // grid
+  const grid = el("g", {}, cv);
+  el("rect", { x: vb.x, y: vb.y, width: vb.w, height: vb.h, fill: "transparent", "data-bg": 1 }, grid);
+  for (let v = 0; v <= 200; v += 5) {
+    const strong = v % 25 === 0, c = v === 100 ? "#b9b2a4" : strong ? "#d2ccc0" : "#e0dbd2", sw = v === 100 ? 0.3 : 0.15;
+    el("line", { x1: v, y1: 0, x2: v, y2: 200, stroke: c, "stroke-width": sw, "pointer-events": "none" }, grid);
+    el("line", { x1: 0, y1: v, x2: 200, y2: v, stroke: c, "stroke-width": sw, "pointer-events": "none" }, grid);
+  }
+  // the coin's centre disc, scaled to this icon
+  const shs = shapes();
+  let ext = 0; for (const p of shs.flatMap(flatten)) for (const q of p.pts) ext = Math.max(ext, Math.hypot(q.x - 100, q.y - 100));
+  if (ext && $("guide").checked) coinGuide(el("g", { "pointer-events": "none" }, cv), ext, look);
+  else if (look === "engraved" && ext) el("circle", { cx: 100, cy: 100, r: ext * (0.6 / 0.54), fill: "#f1e3c4", "pointer-events": "none" }, cv);
+  if (ext) el("circle", { cx: 100, cy: 100, r: ext, fill: "none", stroke: "#c9a96a", "stroke-width": 0.25, "stroke-dasharray": "1 1", "pointer-events": "none" }, cv);
+  const art = el("g", { "pointer-events": "none" }, cv);
+  renderIcon(art, shs, look, "e");
+  $("extnote").textContent = ext ? `Reaches ${ext.toFixed(1)} from the centre (dashed circle): the coin scales that to fit its centre, so only proportions matter.` : "";
+  // hit areas (later shapes on top)
+  const hits = el("g", {}, cv);
+  shs.forEach((s, i) => {
+    for (const p of flatten(s)) {
+      const h = el("path", { d: polyD(p), fill: p.closed ? "rgba(0,0,0,0)" : "none", stroke: "rgba(0,0,0,0)", "stroke-width": 6, "stroke-linecap": "round", "data-shape": i, style: "cursor:move" }, hits);
+      if (!p.closed) h.setAttribute("pointer-events", "stroke");
+    }
+  });
+  // the selection: outline, points and handles
+  if (sel.s >= 0 && shs[sel.s]) {
+    const s = shs[sel.s], ov = el("g", {}, cv), r = vb.w / 160;
+    for (const p of flatten(s)) el("path", { d: polyD(p), fill: "none", stroke: "#1c7ed6", "stroke-width": r * 0.5, "pointer-events": "none" }, ov);
+    const knob = (x, y, kind, data, on) => {
+      const a = { "data-knob": JSON.stringify(data), fill: on ? "#1c7ed6" : "#fff", stroke: "#1c7ed6", "stroke-width": r * 0.4, style: "cursor:pointer" };
+      return kind === "sq" ? el("rect", { x: x - r * 1.3, y: y - r * 1.3, width: r * 2.6, height: r * 2.6, ...a }, ov) : el("circle", { cx: x, cy: y, r: r * 1.2, ...a }, ov);
+    };
+    if (s.type === "path") {
+      s.subs.forEach((sub, si) => sub.nodes.forEach((n, ni) => {
+        const on = sel.sub === si && sel.n === ni;
+        for (const k of ["i", "o"]) if (n[k]) { el("line", { x1: n.x, y1: n.y, x2: n[k].x, y2: n[k].y, stroke: "#1c7ed6", "stroke-width": r * 0.3, "pointer-events": "none" }, ov); knob(n[k].x, n[k].y, "ci", { sub: si, n: ni, part: k }, false); }
+        knob(n.x, n.y, "sq", { sub: si, n: ni, part: "p" }, on);
+      }));
+    } else if (s.type === "circle") { knob(s.cx, s.cy, "sq", { part: "c" }); knob(s.cx + s.r, s.cy, "ci", { part: "r" }); }
+    else if (s.type === "ellipse") { knob(s.cx, s.cy, "sq", { part: "c" }); knob(s.cx + s.rx, s.cy, "ci", { part: "rx" }); knob(s.cx, s.cy - s.ry, "ci", { part: "ry" }); }
+    else if (s.type === "rect") { knob(s.x, s.y, "sq", { part: "tl" }); knob(s.x + s.w, s.y + s.h, "ci", { part: "br" }); knob(s.x + Math.min(s.r || 0, s.w / 2, s.h / 2), s.y - 3 * r, "ci", { part: "rr" }); el("line", { x1: s.x, y1: s.y - 3 * r, x2: s.x + s.w / 2, y2: s.y - 3 * r, stroke: "#1c7ed6", "stroke-width": r * 0.3, "stroke-dasharray": `${r} ${r}`, "pointer-events": "none" }, ov); }
+  }
+  drawList(); drawInspector(); drawCoins();
+  $("src").value = symbolSvg(coin, shs);
+  $("undo").disabled = !S().undo.length; $("redo").disabled = !S().redo.length;
+  keepDrafts();
+}
+function drawList() {
+  const ul = $("shapes"); ul.replaceChildren();
+  shapes().forEach((s, i) => {
+    const li = document.createElement("li"); li.className = i === sel.s ? "on" : "";
+    li.innerHTML = `<span>${i + 1}. ${s.type}${s.type === "path" ? ` (${s.subs.reduce((a, b) => a + b.nodes.length, 0)} pts)` : ""}</span><small>${s.fill ? "filled · hatched" : "outline · double line"}</small>`;
+    li.onclick = () => { sel = { s: i, sub: -1, n: -1 }; draw(); };
+    ul.append(li);
+  });
+  const has = sel.s >= 0 && shapes()[sel.s];
+  for (const id of ["fill", "up", "down", "dup", "del", "mirH", "mirV"]) $(id).disabled = !has;
+  $("closep").disabled = !(has && shapes()[sel.s].type === "path");
+}
+function drawInspector() {
+  const box = $("inspect"); box.replaceChildren();
+  const s = shapes()[sel.s];
+  const field = (label, get, set, step = 0.5, min = null, title = "") => {
+    const l = document.createElement("label"); l.textContent = label; l.title = title;
+    const inp = document.createElement("input"); inp.type = "number"; inp.step = String(step); inp.value = f2(get());
+    if (min !== null) inp.min = String(min);
+    inp.onchange = () => { snapshot(); set(Math.max(min ?? -Infinity, +inp.value)); changed(); };
+    l.append(inp); box.append(l);
+  };
+  // how wide the double line is: a slider and a number (the selected shape, or every shape)
+  const widthRow = (targets, label) => {
+    const wrap = document.createElement("div"); wrap.className = "widthrow";
+    const l = document.createElement("span"); l.textContent = label;
+    const rng = document.createElement("input"); rng.type = "range"; rng.min = "1"; rng.max = "14"; rng.step = "0.25";
+    const num = document.createElement("input"); num.type = "number"; num.min = "0.5"; num.step = "0.25";
+    rng.value = num.value = f2(targets[0]?.sw ?? 5);
+    let started = false;
+    const set = (v) => { if (!started) { snapshot(); started = true; } for (const t of targets) t.sw = Math.max(0.5, +v); S().dirty = true; draw(); };
+    rng.oninput = () => set(rng.value); rng.onchange = () => (started = false);
+    num.onchange = () => { set(num.value); started = false; };
+    wrap.append(l, rng, num); box.append(wrap);
+  };
+  if (!s) {
+    if (shapes().length) widthRow(shapes(), "Line width, every shape");
+    else box.innerHTML = `<span class="muted">Nothing selected</span>`;
+    return;
+  }
+  const doubled = !(s.fill && (s.type !== "path" || s.subs.every((x) => x.closed)));
+  if (doubled) widthRow([s], "Double line width");
+  if (s.type === "path") {
+    const n = s.subs[sel.sub]?.nodes[sel.n];
+    if (!n) { const m = document.createElement("span"); m.className = "muted"; m.textContent = "Click a point to edit its position"; box.append(m); return; }
+    field("x", () => n.x, (v) => moveNode(n, v - n.x, 0)); field("y", () => n.y, (v) => moveNode(n, 0, v - n.y));
+    const row = document.createElement("div"); row.className = "row"; row.style.gridColumn = "1 / -1";
+    const b1 = document.createElement("button"); b1.textContent = n.i || n.o ? "Make corner" : "Make curve";
+    b1.title = "⌥-click a point does the same";
+    b1.onclick = () => { snapshot(); toggleSmooth(s, sel.sub, sel.n); changed(); };
+    const b2 = document.createElement("button"); b2.textContent = "Delete point"; b2.title = "Delete / Backspace";
+    b2.onclick = () => deleteSelected();
+    row.append(b1, b2); box.append(row);
+  } else {
+    for (const k of { circle: ["cx", "cy", "r"], ellipse: ["cx", "cy", "rx", "ry"], rect: ["x", "y", "w", "h"] }[s.type]) field(k, () => s[k], (v) => (s[k] = v));
+    if (s.type === "rect") field("corner", () => s.r || 0, (v) => (s.r = Math.min(v, s.w / 2, s.h / 2)), 0.5, 0, "How rounded the corners are (0 = square)");
+  }
+}
+function drawCoins() {
+  const nav = $("coins");
+  if (!nav.childElementCount) {
+    const add = (title, list) => {
+      const h = document.createElement("h3"); h.textContent = title; nav.append(h);
+      for (const c of list) {
+        const b = document.createElement("button"); b.className = "coin"; b.dataset.coin = c;
+        b.innerHTML = `<svg viewBox="58 58 84 84"></svg><span></span>`;
+        b.onclick = () => selectCoin(c); nav.append(b);
+      }
+    };
+    add("Tracks", COINS.filter((c) => !ONE_OFF.has(c))); add("Special rings", COINS.filter((c) => ONE_OFF.has(c)));
+  }
+  for (const b of nav.querySelectorAll(".coin")) {
+    const c = b.dataset.coin, st = state[c];
+    b.classList.toggle("on", c === coin);
+    b.querySelector("span").innerHTML = `${NAMES[c]}${st?.dirty ? ' <b class="dirty">•</b>' : ""}`;
+    const svg = b.querySelector("svg"); svg.replaceChildren();
+    if (st) {
+      const g = el("g", {}, svg); const ext = renderIcon(g, st.shapes, "flat", "t" + c);
+      if (ext) svg.setAttribute("viewBox", `${100 - ext * 1.25} ${100 - ext * 1.25} ${ext * 2.5} ${ext * 2.5}`);
+    }
+  }
+}
+
+// ---------------- interaction ----------------
+const toSvg = (e) => { const p = cv.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(cv.getScreenCTM().inverse()); };
+function moveNode(n, dx, dy) { n.x += dx; n.y += dy; for (const k of ["i", "o"]) if (n[k]) { n[k].x += dx; n[k].y += dy; } }
+function moveShape(s, dx, dy) {
+  if (s.type === "path") s.subs.forEach((sub) => sub.nodes.forEach((n) => moveNode(n, dx, dy)));
+  else if (s.type === "rect") { s.x += dx; s.y += dy; } else { s.cx += dx; s.cy += dy; }
+}
+let drag = null;
+// the pen: each click adds a point to the path being drawn; dragging while placing pulls out a curve
+let pen = null; // { s: shape index } while drawing
+function setPen(on) {
+  if (!on && pen) {
+    const s = shapes()[pen.s];
+    if (s && s.subs[0].nodes.length < 2) { shapes().splice(pen.s, 1); sel = { s: -1, sub: -1, n: -1 }; } // a lone point isn't a line
+  }
+  pen = on ? { s: -1 } : null;
+  $("pen").classList.toggle("on", !!on);
+  cv.style.cursor = on ? "crosshair" : "";
+  setStatus(on ? "Pen: click to add points, drag to curve; click the first point to close; Enter to finish" : "");
+  draw();
+}
+$("pen").onclick = () => setPen(!pen);
+cv.addEventListener("pointerdown", (e) => {
+  window.focus(); // (inside the trophy preview's frame) so Delete, Enter and the arrows reach the editor
+  const t = e.target, p = toSvg(e);
+  cv.setPointerCapture(e.pointerId);
+  if (pen) {
+    const s = shapes()[pen.s];
+    if (s && t.dataset.knob) {
+      const k = JSON.parse(t.dataset.knob);
+      if (k.part === "p" && k.n === 0 && s.subs[0].nodes.length > 2) { snapshot(); s.subs[0].closed = true; changed(); setPen(false); return; }
+    }
+    snapshot();
+    const node = { x: snapV(p.x), y: snapV(p.y), i: null, o: null };
+    if (!s) { shapes().push({ type: "path", fill: false, sw: 5, subs: [{ nodes: [node], closed: false }] }); pen.s = shapes().length - 1; }
+    else s.subs[0].nodes.push(node);
+    sel = { s: pen.s, sub: 0, n: shapes()[pen.s].subs[0].nodes.length - 1 };
+    drag = { kind: "pen", node };
+    changed(); return;
+  }
+  if (t.dataset.knob) {
+    const k = JSON.parse(t.dataset.knob), s = shapes()[sel.s];
+    if (s.type === "path" && k.part === "p" && e.altKey) { snapshot(); toggleSmooth(s, k.sub, k.n); sel.sub = k.sub; sel.n = k.n; changed(); return; }
+    snapshot();
+    if (k.part === "p") { sel.sub = k.sub; sel.n = k.n; }
+    drag = { kind: "knob", k, start: p, last: { x: p.x, y: p.y } };
+    draw(); return;
+  }
+  if (t.dataset.shape !== undefined) {
+    const i = +t.dataset.shape;
+    if (sel.s !== i) { sel = { s: i, sub: -1, n: -1 }; draw(); }
+    snapshot();
+    drag = { kind: "shape", start: p, moved: { x: 0, y: 0 } };
+    return;
+  }
+  sel = { s: -1, sub: -1, n: -1 };
+  drag = { kind: "pan", sx: e.clientX, sy: e.clientY, v: { ...view } };
+  draw();
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  if (drag.kind === "pan") {
+    const r = cv.getBoundingClientRect(), vb = fitView(), k = vb.w / r.width;
+    view.x = drag.v.x - (e.clientX - drag.sx) * k; view.y = drag.v.y - (e.clientY - drag.sy) * k; draw(); return;
+  }
+  const p = toSvg(e), s = shapes()[sel.s];
+  if (drag.kind === "pen") { // pulling out the new point's curve: handles mirrored either side
+    const n = drag.node, x = snapV(p.x), y = snapV(p.y);
+    if (Math.hypot(x - n.x, y - n.y) > 0.6) { n.o = { x, y }; n.i = { x: 2 * n.x - x, y: 2 * n.y - y }; } else n.i = n.o = null;
+    S().dirty = true; draw(); return;
+  }
+  if (drag.kind === "shape") {
+    // move by whole snap steps from where the drag started
+    const tx = snapV(p.x - drag.start.x), ty = snapV(p.y - drag.start.y);
+    moveShape(s, tx - drag.moved.x, ty - drag.moved.y); drag.moved = { x: tx, y: ty }; S().dirty = true; draw(); return;
+  }
+  const k = drag.k, x = snapV(p.x), y = snapV(p.y);
+  if (s.type === "path") {
+    const n = s.subs[k.sub].nodes[k.n];
+    if (k.part === "p") moveNode(n, x - n.x, y - n.y);
+    else {
+      n[k.part] = { x, y };
+      const other = k.part === "i" ? "o" : "i";
+      if (e.shiftKey && n[other]) n[other] = { x: 2 * n.x - x, y: 2 * n.y - y }; // ⇧: keep the curve smooth
+    }
+  } else if (s.type === "circle") { if (k.part === "c") { s.cx = x; s.cy = y; } else s.r = Math.max(0.5, Math.hypot(x - s.cx, y - s.cy)); }
+  else if (s.type === "ellipse") { if (k.part === "c") { s.cx = x; s.cy = y; } else if (k.part === "rx") s.rx = Math.max(0.5, Math.abs(x - s.cx)); else s.ry = Math.max(0.5, Math.abs(y - s.cy)); }
+  else if (s.type === "rect" && k.part === "rr") s.r = Math.max(0, Math.min(x - s.x, s.w / 2, s.h / 2));
+  else if (s.type === "rect") { if (k.part === "tl") { const bx = s.x + s.w, by = s.y + s.h; s.x = Math.min(x, bx - 0.5); s.y = Math.min(y, by - 0.5); s.w = bx - s.x; s.h = by - s.y; } else { s.w = Math.max(0.5, x - s.x); s.h = Math.max(0.5, y - s.y); } }
+  S().dirty = true; draw();
+});
+cv.addEventListener("pointerup", () => {
+  if (drag && drag.kind === "shape" && !drag.moved.x && !drag.moved.y) S().undo.pop(); // a click, not a move
+  drag = null; draw();
+});
+cv.addEventListener("dblclick", (e) => {
+  const s = shapes()[sel.s];
+  if (!s || s.type !== "path") return;
+  const p = toSvg(e); let best = null;
+  s.subs.forEach((sub, si) => {
+    const n = sub.nodes, segs = n.length - (sub.closed ? 0 : 1);
+    for (let k = 0; k < segs; k++) {
+      const a = n[k], b = n[(k + 1) % n.length];
+      for (let j = 1; j < 40; j++) {
+        const u = j / 40, q = bez(a, b, u), d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (!best || d < best.d) best = { d, si, k, u };
+      }
+    }
+  });
+  if (!best || best.d > fitView().w / 25) return;
+  snapshot(); splitAt(s.subs[best.si], best.k, best.u); sel.sub = best.si; sel.n = best.k + 1; changed();
+});
+function bez(a, b, u) {
+  const p1 = a.o || a, p2 = b.i || b, v = 1 - u;
+  return { x: v * v * v * a.x + 3 * v * v * u * p1.x + 3 * v * u * u * p2.x + u * u * u * b.x, y: v * v * v * a.y + 3 * v * v * u * p1.y + 3 * v * u * u * p2.y + u * u * u * b.y };
+}
+function splitAt(sub, k, u) {
+  const n = sub.nodes, a = n[k], b = n[(k + 1) % n.length];
+  const L = (p, q) => ({ x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u });
+  let nn;
+  if (a.o || b.i) {
+    const p1 = a.o || { x: a.x, y: a.y }, p2 = b.i || { x: b.x, y: b.y };
+    const p01 = L(a, p1), p12 = L(p1, p2), p23 = L(p2, b), p012 = L(p01, p12), p123 = L(p12, p23), m = L(p012, p123);
+    a.o = p01; b.i = p23; nn = { x: m.x, y: m.y, i: p012, o: p123 };
+  } else { const m = L(a, b); nn = { x: m.x, y: m.y, i: null, o: null }; }
+  n.splice(k + 1, 0, nn);
+}
+function toggleSmooth(s, si, ni) {
+  const n = s.subs[si].nodes, node = n[ni];
+  if (node.i || node.o) { node.i = node.o = null; return; }
+  const sub = s.subs[si], prev = n[ni - 1] || (sub.closed ? n[n.length - 1] : null), next = n[ni + 1] || (sub.closed ? n[0] : null);
+  const a = prev || node, b = next || node; let dx = b.x - a.x, dy = b.y - a.y; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+  if (prev) { const l = Math.hypot(node.x - prev.x, node.y - prev.y) / 3; node.i = { x: node.x - dx * l, y: node.y - dy * l }; }
+  if (next) { const l = Math.hypot(next.x - node.x, next.y - node.y) / 3; node.o = { x: node.x + dx * l, y: node.y + dy * l }; }
+}
+cv.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const p = toSvg(e), k = Math.exp(e.deltaY * 0.0015), nw = Math.min(400, Math.max(8, view.w * k)), f = nw / view.w;
+  view.x = p.x - (p.x - view.x) * f; view.y = p.y - (p.y - view.y) * f; view.w = nw; draw();
+}, { passive: false });
+addEventListener("resize", draw);
+
+function deleteSelected() {
+  const s = shapes()[sel.s]; if (!s) return;
+  snapshot();
+  if (s.type === "path" && sel.n >= 0) {
+    const sub = s.subs[sel.sub];
+    if (sub.nodes.length > 2) { sub.nodes.splice(sel.n, 1); sel.n = -1; return changed(); }
+    s.subs.splice(sel.sub, 1); sel.sub = sel.n = -1;
+    if (s.subs.length) return changed();
+  }
+  shapes().splice(sel.s, 1); sel = { s: -1, sub: -1, n: -1 }; changed();
+}
+addEventListener("keydown", (e) => {
+  if (e.target.closest("textarea, input, select")) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+  if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); return save(); }
+  if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); return dup(); }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); return deleteSelected(); }
+  if (pen && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); return setPen(false); }
+  if (e.key === "Escape") { sel = { s: -1, sub: -1, n: -1 }; return draw(); }
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (arrows && shapes()[sel.s]) {
+    e.preventDefault(); const st = (+$("snap").value || 0.5) * (e.shiftKey ? 5 : 1), s = shapes()[sel.s];
+    snapshot();
+    if (s.type === "path" && sel.n >= 0) moveNode(s.subs[sel.sub].nodes[sel.n], arrows[0] * st, arrows[1] * st);
+    else moveShape(s, arrows[0] * st, arrows[1] * st);
+    changed();
+  }
+});
+function undo() { if (!S().undo.length) return; S().redo.push(clone(shapes())); S().shapes = S().undo.pop(); sel = { s: -1, sub: -1, n: -1 }; changed(); }
+function redo() { if (!S().redo.length) return; S().undo.push(clone(shapes())); S().shapes = S().redo.pop(); sel = { s: -1, sub: -1, n: -1 }; changed(); }
+function dup() { const s = shapes()[sel.s]; if (!s) return; snapshot(); const c = clone(s); moveShape(c, 4, 4); shapes().splice(sel.s + 1, 0, c); sel = { s: sel.s + 1, sub: -1, n: -1 }; changed(); }
+$("undo").onclick = undo; $("redo").onclick = redo; $("dup").onclick = dup; $("del").onclick = () => { sel.n = -1; deleteSelected(); };
+$("fill").onclick = () => { const s = shapes()[sel.s]; snapshot(); s.fill = !s.fill; changed(); };
+$("closep").onclick = () => { const s = shapes()[sel.s]; snapshot(); const sub = s.subs[Math.max(0, sel.sub)]; sub.closed = !sub.closed; changed(); };
+const move = (d) => { const a = shapes(), i = sel.s, j = i + d; if (j < 0 || j >= a.length) return; snapshot(); [a[i], a[j]] = [a[j], a[i]]; sel.s = j; changed(); };
+$("up").onclick = () => move(-1); $("down").onclick = () => move(1);
+for (const b of document.querySelectorAll("[data-add]")) b.onclick = () => {
+  snapshot();
+  const t = b.dataset.add, N = (x, y) => ({ x, y, i: null, o: null });
+  const s = t === "curve" ? { type: "path", fill: false, sw: 5, subs: [{ nodes: [{ x: 85, y: 108, i: null, o: { x: 88, y: 92 } }, { x: 115, y: 92, i: { x: 112, y: 108 }, o: null }], closed: false }] }
+    : t === "path" ? { type: "path", fill: false, sw: 5, subs: [{ nodes: [N(90, 110), N(100, 90), N(110, 110)], closed: false }] }
+    : t === "circle" ? { type: "circle", cx: 100, cy: 100, r: 10, fill: false, sw: 5 }
+    : t === "ellipse" ? { type: "ellipse", cx: 100, cy: 100, rx: 12, ry: 7, fill: false, sw: 5 }
+    : { type: "rect", x: 90, y: 90, w: 20, h: 20, r: 0, fill: false, sw: 5 };
+  shapes().push(s); sel = { s: shapes().length - 1, sub: -1, n: -1 }; changed();
+};
+$("look").onchange = draw; $("guide").onchange = () => { fitCoin(); draw(); };
+// centre the selected shape (or the whole icon) on the coin's centre, 100,100
+function align(axis) {
+  const list = sel.s >= 0 && shapes()[sel.s] ? [shapes()[sel.s]] : shapes();
+  const pts = list.flatMap(flatten).flatMap((p) => p.pts);
+  if (!pts.length) return;
+  const lo = Math.min(...pts.map((p) => p[axis])), hi = Math.max(...pts.map((p) => p[axis]));
+  const d = 100 - (lo + hi) / 2;
+  if (Math.abs(d) < 1e-6) return setStatus("Already centred");
+  snapshot();
+  for (const s of list) moveShape(s, axis === "x" ? d : 0, axis === "y" ? d : 0);
+  changed(); setStatus(`${list.length === 1 && sel.s >= 0 ? "Shape" : "Icon"} centred`);
+}
+$("alignH").onclick = () => align("x"); $("alignV").onclick = () => align("y");
+// reflections: a shape's coordinates mirrored across the line axis = c (x = c for "x", y = c for "y")
+function reflectShape(s, axis, c) {
+  const m = (v) => 2 * c - v;
+  if (s.type === "path") {
+    for (const sub of s.subs)
+      for (const n of sub.nodes) { n[axis] = m(n[axis]); for (const k of ["i", "o"]) if (n[k]) n[k][axis] = m(n[k][axis]); }
+  } else if (s.type === "rect") {
+    if (axis === "x") s.x = m(s.x) - s.w; else s.y = m(s.y) - s.h;
+  } else s[axis === "x" ? "cx" : "cy"] = m(s[axis === "x" ? "cx" : "cy"]);
+}
+const boundsMid = (list, axis) => { const v = list.flatMap(flatten).flatMap((p) => p.pts).map((p) => p[axis]); return (Math.min(...v) + Math.max(...v)) / 2; };
+/** Flip in place: the selected shape about its own middle, or the whole icon about the coin's centre line. */
+function flip(axis) {
+  const one = sel.s >= 0 && shapes()[sel.s];
+  const list = one ? [one] : shapes();
+  if (!list.length) return;
+  snapshot();
+  const c = one ? boundsMid(list, axis) : 100;
+  for (const s of list) reflectShape(s, axis, c);
+  if (one && sel.n >= 0) sel.n = -1;
+  changed(); setStatus(one ? "Shape flipped" : "Icon flipped");
+}
+/** A mirrored copy of the selected shape on the far side of the coin's centre line (for symmetric designs). */
+function mirrorCopy(axis) {
+  const s = shapes()[sel.s];
+  if (!s) return setStatus("Select a shape to mirror-copy it");
+  snapshot();
+  const c = clone(s); reflectShape(c, axis, 100);
+  shapes().splice(sel.s + 1, 0, c); sel = { s: sel.s + 1, sub: -1, n: -1 };
+  changed(); setStatus("Mirrored copy added");
+}
+$("flipH").onclick = () => flip("x"); $("flipV").onclick = () => flip("y");
+$("mirH").onclick = () => mirrorCopy("x"); $("mirV").onclick = () => mirrorCopy("y");
+$("apply").onclick = () => {
+  const text = $("src").value.trim();
+  const d = new DOMParser().parseFromString(text.startsWith("<symbol") || text.startsWith("<svg") ? text : `<svg xmlns="${NS}">${text}</svg>`, "image/svg+xml");
+  if (d.querySelector("parsererror")) return setStatus("That source doesn't parse as SVG");
+  snapshot(); S().shapes = readElements(d.documentElement); sel = { s: -1, sub: -1, n: -1 }; changed(); setStatus("Applied");
+};
+$("revert").onclick = async () => { await loadFile(); snapshot(); S().shapes = symbolShapes(coin); S().dirty = false; sel = { s: -1, sub: -1, n: -1 }; draw(); setStatus("Reverted to the saved file"); };
+$("frombase").onclick = () => {
+  const sym = doc().getElementById(`ic-${coin}`); if (!sym) return;
+  snapshot(); S().shapes = readElements(sym); sel = { s: -1, sub: -1, n: -1 }; changed();
+};
+
+// ---------------- save, render, publish ----------------
+async function save() {
+  await loadFile(); // keep anything else in the file as it is now
+  let text = svgText;
+  for (const c of COINS) {
+    const st = state[c]; if (!st?.dirty) continue;
+    const re = new RegExp(`<symbol id="ic-${c}-coin"[^>]*>[\\s\\S]*?</symbol>`);
+    const sym = symbolSvg(c, st.shapes);
+    text = re.test(text) ? text.replace(re, sym) : text.replace("</svg>", `${sym}\n</svg>`);
+  }
+  const r = await fetch("/__trophies/save", { method: "POST", body: text });
+  if (!r.ok) return setStatus(`Save failed: ${(await r.json()).error}`), false;
+  svgText = text; for (const c of COINS) if (state[c]) state[c].dirty = false;
+  setStatus(`Saved ${new Date().toLocaleTimeString()}`); draw(); return true;
+}
+$("save").onclick = save;
+$("renderBtn").onclick = async () => {
+  if (!(await save())) return;
+  const btn = $("renderBtn"), c = coin, tier = $("tier").value;
+  btn.disabled = true; btn.textContent = "Rendering…";
+  try {
+    const r = await fetch("/__trophies/render", { method: "POST", body: JSON.stringify({ coin: c, tier }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const img = $("renderImg"); img.src = j.url; img.alt = `${c} on ${tier}`; img.hidden = false;
+  } catch (e) { setStatus(`Render failed: ${e.message}`); }
+  finally { btn.disabled = false; btn.textContent = "Save & render"; }
+};
+$("publish").onclick = async () => {
+  if (!(await save())) return;
+  const r = await fetch("/__trophies/publish", { method: "POST", body: JSON.stringify({ coin }) });
+  if (!r.ok) return setStatus((await r.json()).error);
+  $("publish").disabled = true;
+  const poll = async () => {
+    const j = await (await fetch("/__trophies/job")).json();
+    $("log").textContent = j.log.join("\n") + (j.error ? `\nFailed:\n${j.error}` : "");
+    if (j.running) return setTimeout(poll, 2000);
+    $("publish").disabled = false;
+  };
+  poll();
+};
+addEventListener("beforeunload", (e) => { if (COINS.some((c) => state[c]?.dirty)) e.preventDefault(); });
+
+// frame the view on the whole coin (or just the icon when the coin's hidden)
+function fitCoin() {
+  let ext = 0; for (const p of shapes().flatMap(flatten)) for (const q of p.pts) ext = Math.max(ext, Math.hypot(q.x - 100, q.y - 100));
+  const half = (ext || 35) * ($("guide").checked ? (0.23 / (0.207 * 0.54)) * 1.06 : 1.5);
+  view = { x: 100 - half, y: 100 - half, w: 2 * half };
+}
+function selectCoin(c) {
+  if (pen) setPen(false);
+  coin = c; sel = { s: -1, sub: -1, n: -1 };
+  $("title").textContent = NAMES[c]; $("tier").value = ONE_OFF.has(c) ? "special" : "gold";
+  $("renderImg").hidden = true; location.hash = c; fitCoin(); draw();
+}
+await loadFile();
+const d0 = doc();
+for (const c of COINS) state[c] = { shapes: symbolShapes(c, d0), undo: [], redo: [], dirty: false };
+try {
+  const drafts = JSON.parse(localStorage.getItem(DRAFTS) || "{}");
+  for (const c in drafts) if (state[c]) { state[c].shapes = drafts[c]; state[c].dirty = true; }
+  if (Object.keys(drafts).length) setStatus(`Restored unsaved changes: ${Object.keys(drafts).map((c) => NAMES[c]).join(", ")}`);
+} catch {}
+selectCoin(COINS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "passport");
+</script>
+</body>
+</html>

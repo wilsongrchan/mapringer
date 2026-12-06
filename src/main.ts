@@ -39,6 +39,7 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
+import { celebrateTrophy, newTrophyLine, renderWorld, trophiesNewOn, type NewTrophy } from "./world-view";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
@@ -2056,6 +2057,7 @@ function renderDayEnd() {
   const streak = done && !UNLIMITED ? currentStats().currentStreak : 0;
   $("streak-line").hidden = !streak;
   if (streak) $("streak-line").textContent = `${t("streakLine", { n: streak })} · ${t("seeStats")}`;
+  showNewTrophies(done && !UNLIMITED && !PRACTICE ? (results[0]?.puzzle ?? null) : null);
   // looking at one ring of a finished day: a way back to the day's card
   $("day-btn").hidden = !done || TUTORIAL;
   if (!done) {
@@ -2317,8 +2319,8 @@ function currentStats() {
   return computeStats(loadAllDays(), todaysNumber());
 }
 const statsDialog = $<HTMLDialogElement>("stats-dialog");
-/** The stats dialog, on your stats or (accounts on) the Friends or Leaderboard tab. */
-type StatsTab = "stats" | "friends" | "board";
+/** The stats dialog, on your stats, My World, or (accounts on) the Friends or Leaderboard tab. */
+type StatsTab = "stats" | "world" | "friends" | "board";
 function openStats(tab: StatsTab = "stats", fresh = true) {
   renderStats($("stats-body"), currentStats());
   $("tab-friends").hidden = !friendsPossible();
@@ -2331,19 +2333,48 @@ function openStats(tab: StatsTab = "stats", fresh = true) {
   }
 }
 function showStatsTab(want: StatsTab, fresh = false) {
-  const tab: StatsTab = friendsPossible() ? want : "stats";
-  for (const [k, pane] of [["stats", "stats-pane"], ["friends", "friends-pane"], ["board", "board-pane"]] as const) {
+  const tab: StatsTab = friendsPossible() || want === "world" ? want : "stats";
+  for (const [k, pane] of [["stats", "stats-pane"], ["world", "world-pane"], ["friends", "friends-pane"], ["board", "board-pane"]] as const) {
     $(`tab-${k}`).setAttribute("aria-selected", String(tab === k));
     $(pane).hidden = tab !== k;
   }
+  $(`tab-${tab}`).scrollIntoView({ block: "nearest", inline: "nearest" });
   if (tab === "friends") renderFriends($("friends-pane"), friendsCtx, fresh);
   if (tab === "board") renderBoard($("board-pane"), boardCtx);
+  if (tab === "world") void renderWorld($("world-pane"), worldCtx);
 }
+const worldCtx = { rings: () => loadAllDays().flatMap((d) => d.rings.filter((r): r is Result => !!r)) };
 $("tab-stats").addEventListener("click", () => showStatsTab("stats"));
+$("tab-world").addEventListener("click", () => showStatsTab("world"));
 $("tab-friends").addEventListener("click", () => showStatsTab("friends", true));
 $("tab-board").addEventListener("click", () => showStatsTab("board"));
 $("stats-btn").addEventListener("click", () => openStats());
 $("streak-line").addEventListener("click", () => openStats());
+
+// ---- a finished day's new trophies: a line on the day's card, tapping it celebrates in My World ----
+let newTrophies: NewTrophy[] = [];
+let newTrophiesFor: number | null = null;
+function showNewTrophies(day: number | null) {
+  const line = $("trophy-line");
+  if (day === null) return void (line.hidden = true);
+  if (newTrophiesFor === day) return void (line.hidden = !newTrophies.length);
+  newTrophiesFor = day;
+  newTrophies = [];
+  line.hidden = true;
+  trophiesNewOn(worldCtx.rings(), day)
+    .then((list) => {
+      if (newTrophiesFor !== day) return;
+      newTrophies = list;
+      line.hidden = !list.length;
+      if (list.length) line.textContent = newTrophyLine(list);
+    })
+    .catch((e) => console.warn("new trophies", e));
+}
+$("trophy-line").addEventListener("click", () => {
+  if (!newTrophies.length) return;
+  celebrateTrophy(newTrophies);
+  openStats("world");
+});
 
 const friendsCtx: FriendsCtx = {
   today: todaysNumber(),

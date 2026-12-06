@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapRinger trophies</title>
+<!--
+  The one trophy preview (dev server only): http://localhost:5173/dev/trophies.html
+    Gallery      the game's images (public/trophies/*.webp) and 3D models (public/trophies/3d)
+    Coin icons   edit the coins' centre icons (dev/coin-icons.html; saves art/trophies/icons.svg, renders in Blender)
+    Silver tuner the silver ring's live tuner (art/trophies/silver_tuner.html)
+-->
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #f4f2ee; color: #222; display: flex; flex-direction: column; }
+  header { display: flex; gap: 4px; align-items: center; padding: 8px 16px; background: #fff; border-bottom: 1px solid #ddd; }
+  header b { margin-right: 14px; }
+  header button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 7px; color: #555; }
+  header button.on { background: #fff4ec; color: #e8590c; font-weight: 600; }
+  .pane { flex: 1; min-height: 0; }
+  .pane[hidden] { display: none !important; }
+  iframe.pane { border: 0; width: 100%; }
+  #gallery { display: grid; grid-template-columns: 1fr 520px; }
+  main { padding: 20px 24px; overflow: auto; }
+  h2 { font-size: 14px; margin: 22px 0 8px; color: #666; font-weight: 600; }
+  p.note { color: #777; margin: 0 0 12px; }
+  .row { display: grid; grid-template-columns: 110px repeat(4, 1fr); gap: 8px; align-items: center; margin-bottom: 6px; }
+  .row b { font-weight: 600; }
+  .head span { text-align: center; color: #888; font-size: 12px; }
+  button.t { all: unset; cursor: pointer; border-radius: 10px; background: #fff; aspect-ratio: 1; display: grid; place-items: center; outline: 2px solid transparent; }
+  button.t:hover { outline-color: #ddd; } button.t.on { outline-color: #e8590c; }
+  button.t img { width: 100%; height: 100%; object-fit: contain; }
+  aside { background: #1b1b1f; color: #ddd; display: flex; flex-direction: column; min-height: 0; }
+  #stage { flex: 1; position: relative; min-height: 0; }
+  #stage canvas { width: 100%; height: 100%; display: block; }
+  #label { padding: 12px 16px 4px; font-size: 13px; color: #aaa; }
+  #party-row { display: flex; gap: 10px; align-items: center; padding: 6px 16px 14px; color: #888; font-size: 12px; }
+  #party { all: unset; cursor: pointer; padding: 6px 12px; border: 1px solid #555; border-radius: 7px; color: #eee; font-size: 13px; }
+  #party:hover { border-color: #aaa; }
+  .burst { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 42%, #fff 0%, rgba(255,253,245,.98) 30%, rgba(255,246,225,.85) 60%, rgba(255,240,210,.6) 100%); animation: fl 1.6s cubic-bezier(.2,.6,.3,1) forwards; }
+  @keyframes fl { 0% { opacity: 0 } 8% { opacity: 1 } 30% { opacity: 1 } 100% { opacity: 0 } }
+</style>
+</head>
+<body>
+<header>
+  <b>Trophies</b>
+  <button data-tab="gallery">Gallery</button>
+  <button data-tab="icons">Coin icons</button>
+  <button data-tab="silver">Silver tuner</button>
+  <a href="/dev/phone.html" style="margin-left:auto;color:#555;text-decoration:none">← Phone preview</a>
+</header>
+<section id="gallery" class="pane">
+  <main>
+    <p class="note">The game's images and 3D models, as the game loads them. Click one to turn it round in 3D. Reload after re-rendering.</p>
+    <div id="tracks"></div>
+    <h2>Special rings (rose gold)</h2>
+    <div id="oneoffs" class="row" style="grid-template-columns: repeat(3, 1fr)"></div>
+  </main>
+  <aside><div id="stage"></div><div id="label">Pick a trophy</div>
+    <!-- the reveal a newly earned trophy gets: the tier below spins up, flashes and becomes this one -->
+    <div id="party-row"><button id="party" type="button">▶ Play reveal</button><span id="party-note"></span></div>
+  </aside>
+</section>
+<iframe id="icons" class="pane" hidden data-src="/dev/coin-icons.html" title="Coin icons"></iframe>
+<iframe id="silver" class="pane" hidden data-src="/art/trophies/silver_tuner.html" title="Silver tuner"></iframe>
+<script type="module">
+import { showTrophy3d } from "/src/trophy-3d.ts";
+// tabs (the open one kept in the address: #gallery, #icons, #silver)
+const tabs = document.querySelectorAll("header button");
+function openTab(id) {
+  for (const b of tabs) b.classList.toggle("on", b.dataset.tab === id);
+  for (const p of document.querySelectorAll(".pane")) {
+    p.hidden = p.id !== id;
+    if (p.id === id && p.dataset.src && !p.src) p.src = p.dataset.src; // loaded the first time it opens
+  }
+  history.replaceState(null, "", `#${id}`);
+}
+for (const b of tabs) b.onclick = () => openTab(b.dataset.tab);
+openTab(["gallery", "icons", "silver"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "gallery");
+
+// gallery
+const TIERS = ["bronze", "silver", "gold", "diamond"];
+const TRACKS = ["rings", "passport", "explorer", "bullseye", "streak", "perfect"];
+const ONE_OFFS = ["border", "island", "hemis"]; // (Ghost town and Edge of the world are shelved)
+const v = Date.now(); // always the freshest render
+const stage = document.getElementById("stage"), label = document.getElementById("label");
+let on = null, sel = null;
+document.getElementById("party").onclick = async () => {
+  if (!sel) return;
+  const { coin, tier } = sel;
+  // from the tier below (or the shadow coin, for a first tier or a special ring)
+  const i = TIERS.indexOf(tier);
+  const from = i > 0 ? TIERS[i - 1] : "shadow";
+  document.getElementById("party-note").textContent = `${from} → ${tier}`;
+  await showTrophy3d(stage, coin, tier, {
+    wheelZoom: true,
+    celebrateFrom: from,
+    onFlash: () => {
+      const f = Object.assign(document.createElement("div"), { className: "burst" });
+      stage.append(f);
+      setTimeout(() => f.remove(), 1700);
+    },
+  });
+};
+function tile(coin, tier) {
+  const b = document.createElement("button");
+  b.className = "t"; b.title = `${coin} · ${tier}`;
+  const img = new Image(); img.src = `/trophies/${coin}-${tier}.webp?v=${v}`; img.alt = b.title;
+  b.append(img);
+  b.onclick = async () => {
+    on?.classList.remove("on"); (on = b).classList.add("on"); sel = { coin, tier };
+    label.textContent = `${coin} · ${tier}: loading 3D…`;
+    try { await showTrophy3d(stage, coin, tier, { wheelZoom: true }); label.textContent = `${coin} · ${tier} (drag to spin, scroll to zoom)`; }
+    catch (e) { label.textContent = `3D failed: ${e}`; }
+  };
+  return b;
+}
+const tracks = document.getElementById("tracks");
+const head = document.createElement("div"); head.className = "row head";
+head.append(document.createElement("span"), ...TIERS.map((t) => Object.assign(document.createElement("span"), { textContent: t })));
+tracks.append(head);
+for (const c of TRACKS) {
+  const row = document.createElement("div"); row.className = "row";
+  row.append(Object.assign(document.createElement("b"), { textContent: c }), ...TIERS.map((t) => tile(c, t)));
+  tracks.append(row);
+}
+document.getElementById("oneoffs").append(...ONE_OFFS.map((c) => tile(c, "special")));
+tracks.querySelector("button.t").click();
+</script>
+</body>
+</html>

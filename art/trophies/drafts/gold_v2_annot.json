@@ -1,0 +1,187 @@
+{
+ "note": "Hand annotation of reference_gold_v2.png, in unrolled-strip coordinates (v2_strip.png: x = clockwise angle from the top, 0..2200; y = across the channel, 0 = outer side .. 119 = inner side). Leaves: base, tip, w = half-width at the widest point, bend = midrib bulge (+ = to the left of base->tip).",
+ "leaves": [
+  {
+   "base": [
+    74,
+    50
+   ],
+   "tip": [
+    0,
+    9
+   ],
+   "w": 19,
+   "bend": 4
+  },
+  {
+   "base": [
+    158,
+    38
+   ],
+   "tip": [
+    33,
+    2
+   ],
+   "w": 17,
+   "bend": -2
+  },
+  {
+   "base": [
+    100,
+    80
+   ],
+   "tip": [
+    240,
+    84
+   ],
+   "w": 26,
+   "bend": -5
+  },
+  {
+   "base": [
+    150,
+    3
+   ],
+   "tip": [
+    284,
+    71
+   ],
+   "w": 19,
+   "bend": 6
+  },
+  {
+   "base": [
+    242,
+    1
+   ],
+   "tip": [
+    362,
+    52
+   ],
+   "w": 19,
+   "bend": 5
+  },
+  {
+   "base": [
+    2,
+    117
+   ],
+   "tip": [
+    68,
+    62
+   ],
+   "w": 15,
+   "bend": -4
+  },
+  {
+   "base": [
+    190,
+    114
+   ],
+   "tip": [
+    284,
+    84
+   ],
+   "w": 11,
+   "bend": 3
+  },
+  {
+   "base": [
+    76,
+    58
+   ],
+   "tip": [
+    0,
+    62
+   ],
+   "w": 17,
+   "bend": -3
+  }
+ ],
+ "stems": [
+  {
+   "pts": [
+    [
+     0,
+     100
+    ],
+    [
+     40,
+     77
+    ],
+    [
+     73,
+     62
+    ],
+    [
+     110,
+     50
+    ],
+    [
+     150,
+     42
+    ],
+    [
+     172,
+     40
+    ]
+   ],
+   "w": 2.2
+  },
+  {
+   "pts": [
+    [
+     187,
+     110
+    ],
+    [
+     233,
+     88
+    ],
+    [
+     283,
+     75
+    ],
+    [
+     360,
+     55
+    ]
+   ],
+   "w": 2.2
+  },
+  {
+   "pts": [
+    [
+     298,
+     79
+    ],
+    [
+     306,
+     88
+    ],
+    [
+     308,
+     97
+    ]
+   ],
+   "w": 1.4
+  }
+ ],
+ "berries": [
+  [
+   80,
+   95,
+   16
+  ],
+  [
+   273,
+   105,
+   14
+  ],
+  [
+   308,
+   105,
+   14
+  ]
+ ]
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gold ring · pattern drafts</title>
+<style>
+  body { margin: 0; background: #3f4a58; color: #eef1f5; font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+  main { padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  figure { margin: 0; background: #2f3844; border-radius: 14px; padding: 16px; }
+  figcaption { font-weight: 600; margin-bottom: 10px; }
+  img { display: block; width: 100%; border-radius: 8px; }
+  p { color: #c7d0db; margin: 10px 0 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <figure><figcaption>Reference</figcaption><img src="reference_gold.png" alt="Reference gold ring"></figure>
+  <figure><figcaption id="title">Draft</figcaption><img id="draft" alt="Gold pattern draft">
+    <p id="note"></p></figure>
+</main>
+<script>
+  const stage = new URLSearchParams(location.search).get("stage") || "1";
+  const notes = {
+    "1": "Stage 1: movement and stems. Two branches rise from the bottom and meet at the top; a main stem with a gentle wave, a thinner stem twining over and under it, alternate stalks, berry stalks, small tendrils. Dashed lines show where the leaves will go.",
+    "2": "Stage 2: leaves and berries on the approved stems.",
+    "lines": "Line-art trace of the reference: a ridge detector finds the thin dark lines the carving makes (leaf outlines, stem edges, crevices, veins), each thinned to one single centreline and traced into a smooth path.",
+    "trace": "Traced from the reference: the band unrolled, posterized into shadow / floor / lit carving, vectorized, and wrapped back onto the ring. The hidden bottom (behind the pedestal) is filled by mirroring the pattern beside it.",
+  };
+  document.getElementById("title").textContent = stage === "trace" ? "Traced from the reference" : stage === "lines" ? "Line-art trace" : `Draft · stage ${stage}`;
+  document.getElementById("note").textContent = notes[stage] || "";
+  const img = document.getElementById("draft");
+  const file = stage === "trace" ? "gold_trace_ring.svg" : stage === "lines" ? "gold_lines_ring.svg" : `gold_stage${stage}.svg`;
+  const load = () => (img.src = `${file}?v=${Date.now()}`);
+  load(); setInterval(load, 5000);
+</script>
+</body>
+</html>

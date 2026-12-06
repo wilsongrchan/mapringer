@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silver ring · live tuner</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 340px; background: #3f4a58; color: #eef1f5; font: 14px/1.4 system-ui, -apple-system, sans-serif; overflow: hidden; }
+  #view { position: relative; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: absolute; left: 16px; bottom: 14px; font-size: 13px; color: #d6dde6; background: #2f3844cc; padding: 8px 12px; border-radius: 8px; }
+  aside { background: #2f3844; padding: 16px 18px; overflow-y: auto; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9fb0c3; margin: 18px 0 6px; }
+  .row { display: grid; grid-template-columns: 1fr 64px; gap: 4px 10px; align-items: center; margin: 8px 0; }
+  .row label { grid-column: 1 / -1; display: flex; justify-content: space-between; color: #dbe2ea; }
+  .row label output { color: #f5d77a; font-variant-numeric: tabular-nums; }
+  .row input[type=range] { grid-column: 1 / -1; width: 100%; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg button { flex: 1; background: #45515f; color: inherit; border: 0; border-radius: 7px; padding: 7px 8px; font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #e8eef6; color: #1d242d; }
+  .hint { font-size: 12px; color: #9fb0c3; margin: 2px 0 0; }
+  textarea { width: 100%; height: 150px; background: #1f262f; color: #cfe3ff; border: 1px solid #45515f; border-radius: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 8px; resize: vertical; }
+  .btns { display: flex; gap: 6px; margin-top: 6px; }
+  .btns button { flex: 1; background: #45515f; color: inherit; border: 0; border-radius: 7px; padding: 7px; font: inherit; cursor: pointer; }
+  #warn { color: #ffb48a; font-size: 12px; min-height: 1em; }
+  [hidden] { display: none !important; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.170.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="view"><div id="hud"></div></div>
+<aside>
+  <h1>Silver ring · live tuner</h1>
+  <h2>Layout</h2>
+  <div class="seg" id="layout">
+    <button data-v="block" aria-pressed="true">Tight block (2×2)</button>
+    <button data-v="circle" aria-pressed="false">Poles in a circle</button>
+  </div>
+  <p class="hint">Block: poles packed side by side. Circle: N poles round the bar's axis.</p>
+  <div id="controls"></div>
+  <h2>Look</h2>
+  <div class="seg" id="mat">
+    <button data-v="metal" aria-pressed="true">Silver</button>
+    <button data-v="clay" aria-pressed="false">Clay</button>
+  </div>
+  <div class="seg" style="margin-top:6px" id="spin">
+    <button data-v="0" aria-pressed="true">Still</button>
+    <button data-v="1" aria-pressed="false">Turntable</button>
+  </div>
+  <h2>Numbers for Blender</h2>
+  <div id="warn"></div>
+  <textarea id="out" readonly></textarea>
+  <div class="btns"><button id="copy">Copy</button><button id="reset">Reset</button></div>
+  <h2>Milestones</h2>
+  <div class="btns" id="milestones"><button data-m="silver_v1">Load milestone v1</button></div>
+</aside>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+// ---------- parameters ----------
+const DEFAULTS = {
+  layout: "block",
+  N: 5,            // circle: number of poles
+  width: 0.085,    // pole side across the ring's face
+  height: 0.085,   // pole side front-to-back (= width for square poles)
+  gap: 0.0016,     // gap between neighbouring poles
+  corner: 0.0035,  // corner rounding radius (all four corners)
+  radial: 0.0786,   // circle: distance from the bar axis to each pole's centre
+  poleSpin: 0,     // circle: turn each pole about its own axis (deg)
+  turns: 3,        // full twists of the whole bundle round the ring
+  selfTurns: 0,    // extra twists of each pole about its own axis
+  outer: 0.80,     // outer radius of the ring
+  samples: 900,
+};
+const SPEC = [
+  ["Poles", [
+    ["N", "Poles in the circle", 3, 8, 1, v => v, "circle"],
+    ["width", "Pole width", 0.03, 0.14, 0.001, v => v.toFixed(3)],
+    ["height", "Pole depth", 0.03, 0.14, 0.001, v => v.toFixed(3)],
+    ["gap", "Gap between poles", 0, 0.02, 0.0002, v => v.toFixed(4)],
+    ["corner", "Corner rounding", 0.0003, 0.03, 0.0001, v => v.toFixed(4)],
+    ["radial", "Distance from bar centre", 0.02, 0.14, 0.0005, v => v.toFixed(4), "circle"],
+    ["poleSpin", "Pole spin (deg)", 0, 90, 1, v => v + "°", "circle"],
+  ]],
+  ["Twist", [
+    ["turns", "Bundle twists round the ring", 0, 12, 0.25, v => v],
+    ["selfTurns", "Each pole twists on itself", 0, 12, 0.25, v => v],
+  ]],
+  ["Ring", [
+    ["outer", "Outer radius", 0.6, 1.0, 0.005, v => v.toFixed(3)],
+    ["samples", "Smoothness (samples)", 300, 2000, 50, v => v],
+  ]],
+];
+let P = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("silverTuner") || "{}") };
+
+// ---------- UI ----------
+const ctl = document.getElementById("controls");
+const inputs = {};
+for (const [title, rows] of SPEC) {
+  const h = document.createElement("h2"); h.textContent = title; ctl.append(h);
+  for (const [key, label, min, max, step, fmt, only] of rows) {
+    const row = document.createElement("div"); row.className = "row"; if (only) row.dataset.only = only;
+    row.innerHTML = `<label>${label}<output></output></label><input type="range" min="${min}" max="${max}" step="${step}">`;
+    const inp = row.querySelector("input"), out = row.querySelector("output");
+    inp.value = P[key]; out.textContent = fmt(+inp.value);
+    inp.addEventListener("input", () => { P[key] = +inp.value; out.textContent = fmt(P[key]); rebuild(); });
+    inputs[key] = { inp, out, fmt }; ctl.append(row);
+  }
+}
+function seg(id, key, cb) {
+  const el = document.getElementById(id);
+  const sync = () => el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(key()))));
+  el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cb(b.dataset.v); sync(); });
+  sync(); return sync;
+}
+const syncLayout = seg("layout", () => P.layout, v => { P.layout = v; rebuild(); });
+let look = "metal", spin = 0;
+seg("mat", () => look, v => { look = v; applyLook(); });
+seg("spin", () => spin, v => { spin = +v; });
+document.getElementById("copy").onclick = () => navigator.clipboard.writeText(document.getElementById("out").value);
+function setAll(next) {
+  P = { ...DEFAULTS, ...next }; for (const k in inputs) { inputs[k].inp.value = P[k]; inputs[k].out.textContent = inputs[k].fmt(P[k]); }
+  syncLayout(); rebuild();
+}
+document.getElementById("reset").onclick = () => setAll({});
+document.getElementById("milestones").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const m = await (await fetch(`milestones/${b.dataset.m}/params.json`, { cache: "no-store" })).json();
+  for (const k of ["centreLineRadius", "thickness", "wobblePct"]) delete m[k];
+  setAll(m);
+});
+
+// ---------- scene ----------
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.1;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5f6f82);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 50);
+camera.position.set(0, 0.25, 3.1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-2, 3, 3); scene.add(key);
+scene.add(new THREE.HemisphereLight(0xdfe8f5, 0x404a58, 0.6));
+const metal = new THREE.MeshPhysicalMaterial({ color: 0xe9ecef, metalness: 1, roughness: 0.18, envMapIntensity: 1.2 });
+const clay = new THREE.MeshStandardMaterial({ color: 0xe6e2dc, metalness: 0, roughness: 0.85 });
+let mesh = null;
+function applyLook() {
+  scene.environment = look === "metal" ? envTex : null;
+  if (mesh) mesh.material = look === "metal" ? metal : clay;
+}
+
+// ---------- geometry ----------
+// one pole's outline: a rectangle (w x h) with every corner rounded by r, centred on the origin
+function poleProfile(w, h, r) {
+  r = Math.max(0.0002, Math.min(r, w / 2 - 1e-5, h / 2 - 1e-5));
+  const c = 7, pts = [];
+  const cs = [[w / 2 - r, h / 2 - r, 0], [-w / 2 + r, h / 2 - r, 90], [-w / 2 + r, -h / 2 + r, 180], [w / 2 - r, -h / 2 + r, 270]];
+  for (const [x, y, a0] of cs) for (let j = 0; j < c; j++) {
+    const a = (a0 + 90 * j / (c - 1)) * Math.PI / 180;
+    pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]);
+  }
+  return { pts, perCorner: c };
+}
+// where each pole sits in the bar's cross-section: [cx, cy, angle]
+function polePlacements() {
+  if (P.layout === "block") {
+    const ox = P.width / 2 + P.gap / 2, oy = P.height / 2 + P.gap / 2;
+    return [[ox, oy, 0], [-ox, oy, 0], [-ox, -oy, 0], [ox, -oy, 0]];
+  }
+  const out = [];
+  for (let i = 0; i < P.N; i++) {
+    const th = 2 * Math.PI * i / P.N;
+    out.push([P.radial * Math.cos(th), P.radial * Math.sin(th), th + P.poleSpin * Math.PI / 180]);
+  }
+  return out;
+}
+function rebuild() {
+  localStorage.setItem("silverTuner", JSON.stringify(P));
+  document.querySelectorAll("[data-only]").forEach(r => r.hidden = r.dataset.only !== P.layout);
+  const warn = [];
+  const { pts, perCorner } = poleProfile(P.width, P.height, P.corner);
+  const places = polePlacements();
+  const S = places.length;
+  const square = Math.abs(P.width - P.height) < 1e-6;
+  // the bundle looks the same again every 1/step turn; the ring must close up, so twists snap to those steps
+  const step = P.layout === "block" ? (square ? 4 : 2) : S;
+  let turns = Math.round(P.turns * step) / step;
+  const selfStep = square ? 4 : 2;   // a square looks the same every quarter turn, a rectangle every half
+  let selfTurns = Math.round(P.selfTurns * selfStep) / selfStep;
+  if (turns !== P.turns) warn.push(`Twists rounded to ${turns} so the ring closes.`);
+  if (selfTurns !== P.selfTurns) warn.push(`Pole twists rounded to ${selfTurns} so the ring closes.`);
+  const nf = pts.length, nt = P.samples;
+  // outer half-extent of the bundle in every direction -> the ring's thickness and how much its outline wobbles
+  let hmax = 0, hmin = Infinity;
+  const all = [];
+  for (const [cx, cy, a] of places) for (const [x, y] of pts) all.push([cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
+  for (let i = 0; i < 360; i++) {
+    const th = i * Math.PI / 180, dx = Math.cos(th), dy = Math.sin(th);
+    let m = -Infinity; for (const [x, y] of all) m = Math.max(m, x * dx + y * dy);
+    hmax = Math.max(hmax, m); hmin = Math.min(hmin, m);
+  }
+  const Rm = P.outer - hmax;
+  // vertices
+  const pos = new Float32Array(S * nt * nf * 3);
+  let o = 0;
+  for (let p = 0; p < S; p++) {
+    const [cx, cy, a] = places[p];
+    for (let i = 0; i < nt; i++) {
+      const t = 2 * Math.PI * i / nt, q = turns * t, s = a + selfTurns * t;
+      const ct = Math.cos(t), st = Math.sin(t), cq = Math.cos(q), sq = Math.sin(q), cs = Math.cos(s), ss = Math.sin(s);
+      for (const [x, y] of pts) {
+        const X0 = cx + x * cs - y * ss, Y0 = cy + x * ss + y * cs;    // in the bar's cross-section
+        const X = X0 * cq - Y0 * sq, Y = X0 * sq + Y0 * cq;          // bundle twist
+        pos[o++] = (Rm + X) * ct; pos[o++] = (Rm + X) * st; pos[o++] = Y;
+      }
+    }
+  }
+  // faces; at the seam each pole joins the pole (and outline point) it has turned into
+  // a quarter turn moves the block's pole p onto pole p+1 and also turns its outline a corner on;
+  // in the circle each pole is already turned to its place, so only the pole index moves
+  const quarter = P.layout === "block" ? Math.round(turns * 4) : 0;
+  const pShift = P.layout === "block" ? quarter : Math.round(turns * S);
+  const vShift = quarter * perCorner + Math.round(selfTurns * 4) * perCorner;
+  const idx = [];
+  const id = (p, i, j) => ((p % S) * nt + i) * nf + (((j % nf) + nf) % nf);
+  for (let p = 0; p < S; p++) for (let i = 0; i < nt; i++) for (let j = 0; j < nf; j++) {
+    const a_ = id(p, i, j), b_ = id(p, i, j + 1);
+    let c_, d_;
+    if (i < nt - 1) { c_ = id(p, i + 1, j + 1); d_ = id(p, i + 1, j); }
+    else { const p2 = (p + pShift) % S; c_ = id(p2, 0, j + 1 + vShift); d_ = id(p2, 0, j + vShift); }
+    idx.push(a_, c_, b_, a_, d_, c_);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx); g.computeVertexNormals();
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  mesh = new THREE.Mesh(g, look === "metal" ? metal : clay); scene.add(mesh); applyLook();
+  const wob = (hmax / hmin - 1) * 100;
+  document.getElementById("hud").textContent =
+    `Outline wobble ${wob.toFixed(1)}%  ·  ring thickness ${(2 * hmax).toFixed(3)}  ·  centre-line radius ${Rm.toFixed(3)}  ·  drag to orbit, scroll to zoom`;
+  document.getElementById("warn").textContent = warn.join(" ");
+  document.getElementById("out").value = JSON.stringify({ ...P, turns, selfTurns, centreLineRadius: +Rm.toFixed(4), thickness: +(2 * hmax).toFixed(4), wobblePct: +wob.toFixed(1) }, null, 1);
+}
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+rebuild();
+renderer.setAnimationLoop(() => {
+  if (spin && mesh) mesh.rotation.y += 0.006;
+  controls.update(); renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

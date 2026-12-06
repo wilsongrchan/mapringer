@@ -2584,8 +2584,27 @@ dialog.stats:focus {
 /* ---- the stats dialog's tabs: Your stats | Friends (with no accounts, just the title) ---- */
 .stats-tabs {
   display: flex;
-  gap: 18px;
+  gap: 14px;
+  min-width: 0;
   margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* (four tabs: a little smaller, so they fit beside the close button on a phone) */
+.stats-tabs:has(#tab-board:not([hidden])) {
+  gap: 12px;
+  /* (if they still don't fit, the row scrolls sideways and fades at the edge) */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+}
+
+.stats-tabs:has(#tab-board:not([hidden])) button {
+  font-size: calc(15px * var(--ts));
+}
+
+.stats-tabs button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .stats-tabs button {
@@ -2603,8 +2622,8 @@ dialog.stats:focus {
   color: var(--fg);
 }
 
-/* (only with two tabs: underline the open one) */
-.stats-tabs:has(#tab-friends:not([hidden]), #tab-board:not([hidden])) button[aria-selected="true"] {
+/* (underline the open tab) */
+.stats-tabs button[aria-selected="true"] {
   box-shadow: inset 0 -2.5px var(--accent);
 }
 
@@ -4579,4 +4598,510 @@ body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-h
 .compare-rings button[aria-pressed="true"] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ---- My World (world-view.ts): what you've explored, and your ring trophies ---- */
+.world-headline {
+  margin: 0 0 8px;
+  font-size: calc(15px * var(--ts));
+  line-height: 1.35;
+}
+
+.world-headline strong {
+  font-size: calc(19px * var(--ts));
+  font-variant-numeric: tabular-nums;
+}
+
+.world-note {
+  margin: 8px 0 14px;
+  color: var(--muted);
+  font-size: calc(14px * var(--ts));
+}
+
+.trophies h3 {
+  margin: 2px 0 6px;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.trophy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px 4px 7px;
+  border: none;
+  border-radius: 12px;
+  background: var(--border);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.trophy-card:hover {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+
+.trophy-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+/* (in the grid the ring's picture is trimmed of its empty margin: shorter cards, less scrolling) */
+.trophy-card > .trophy-img {
+  width: 82%;
+  margin: -4% 0 -6%;
+}
+
+.trophy-name {
+  font-size: calc(13px * var(--ts));
+  line-height: 1.2;
+}
+
+.trophy-sub {
+  font-size: calc(11.5px * var(--ts));
+  line-height: 1.25;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trophy-bar {
+  display: block;
+  width: 80%;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  overflow: hidden;
+}
+
+.trophy-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.tier-bronze { background: linear-gradient(90deg, #a5643a, #d99a68); }
+.tier-silver { background: linear-gradient(90deg, #9ea3aa, #eef0f2); }
+.tier-gold { background: linear-gradient(90deg, #c98d1c, #f5cf6a); }
+.tier-diamond { background: linear-gradient(90deg, #8fd3ff, #e9f7ff, #b9a6ff); }
+
+/* a trophy's own page (in place of the grid) */
+.world.paging .world-body {
+  display: none;
+}
+
+/* every country & region: visited (with the day first touched) and not yet */
+
+.world-see-all {
+  font-size: calc(13.5px * var(--ts));
+  white-space: nowrap;
+}
+
+.regions-back {
+  margin: 0 0 6px;
+}
+
+.regions-title {
+  margin: 0 0 8px;
+}
+
+.regions-scope {
+  margin-bottom: 8px;
+}
+
+.regions-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regions-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: calc(14.5px * var(--ts));
+}
+
+.regions-list li:not(.got) {
+  color: var(--muted);
+}
+
+.regions-list li:not(.got) .regions-flag {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.regions-flag {
+  flex: none;
+  width: 1.5em;
+  text-align: center;
+  font-size: 1.15em;
+}
+
+.regions-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.regions-date {
+  color: var(--muted);
+  font-size: calc(12px * var(--ts));
+  font-variant-numeric: tabular-nums;
+}
+
+.regions-empty {
+  justify-content: center;
+}
+
+.trophy-see-all {
+  margin-top: 10px;
+  border: 0;
+  background: none;
+  color: #2b2620;
+  font: inherit;
+  font-size: calc(13.5px * var(--ts));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* the day's card: new trophies (in the accent colour, a little bolder than the streak line) */
+.trophy-line {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* the next of the day's new trophies: beside the full-screen button */
+.trophy-next-new {
+  position: absolute;
+  z-index: 4;
+  top: 74px;
+  right: 50px;
+  height: 38px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: calc(15px * var(--ts));
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: trophy-words-in 0.4s ease-out both;
+}
+
+
+/* while the reveal plays: only the scene; the words and buttons fade back in once it's done */
+.trophy-page .trophy-info,
+.trophy-page .trophy-back,
+.trophy-page::before,
+dialog.stats .dialog-x {
+  transition: opacity 1.8s cubic-bezier(0.33, 0, 0.2, 1); /* (coming back slowly, with the glint) */
+}
+
+.trophy-page.partying .trophy-info,
+.trophy-page.partying .trophy-back,
+.trophy-page.partying::before,
+dialog.stats.trophy-partying .dialog-x {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+
+
+@keyframes trophy-words-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+}
+
+/* a trophy's page: the whole dialog is its showcase (trophy-3d.ts), the words over it, no scrolling */
+dialog.stats.trophy-open {
+  overflow: hidden;
+}
+
+dialog.stats.trophy-open .stats-tabs {
+  visibility: hidden;
+}
+
+/* (the header steps aside: no frosted glass over the scene, and only its ✕ stays, above the page) */
+dialog.stats.trophy-open .dialog-head {
+  position: static;
+  z-index: auto;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+dialog.stats.trophy-open .dialog-x {
+  position: relative;
+  z-index: 6;
+}
+
+.trophy-page {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #f4f2ee;
+  color: #2b2620;
+}
+
+/* the top fades softly too, under the back button and ✕ */
+.trophy-page::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 96px;
+  background: linear-gradient(to bottom, rgba(244, 242, 238, 0.9), rgba(244, 242, 238, 0.55) 40%, rgba(244, 242, 238, 0.18) 72%, rgba(244, 242, 238, 0));
+  pointer-events: none;
+}
+
+/* (full screen shows more of the room's top: a longer fade there) */
+.trophy-page.is-full::before {
+  height: 190px;
+}
+
+/* the ✕ goes bare and dark over the light scene (white on white was lost) */
+dialog.stats.trophy-open .dialog-x {
+  background: none;
+  color: #2b2620;
+}
+
+/* (iPhone: pages can't go full screen, so it fills the window instead) */
+.trophy-page.pseudo-full {
+  position: fixed;
+  z-index: 1000;
+  border-radius: 0;
+}
+
+.trophy-page.is-full .trophy-back {
+  top: calc(14px + var(--safe-top));
+}
+
+.trophy-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.trophy-stage .trophy-img,
+.trophy-stage .trophy-coin-shadow {
+  position: absolute;
+  inset: 18% 10% 30%;
+  width: auto;
+  height: auto;
+  margin: auto;
+  max-width: 80%;
+}
+
+/* the ring's picture: only if 3D can't run */
+.trophy-stage:not(.failed) > .trophy-img,
+.trophy-stage:not(.failed) > .trophy-coin-shadow {
+  visibility: hidden;
+}
+
+/* loading: the tapestry's picture, the orange ring turning on it; it fades as the 3D appears */
+.trophy-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding-bottom: 22%;
+  background: #f4f2ee center 35% / cover no-repeat;
+  transition: opacity 0.45s ease;
+}
+
+.trophy-stage.live .trophy-loading,
+.trophy-stage.failed .trophy-loading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.trophy-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.trophy-page.unearned .trophy-canvas {
+  cursor: default;
+}
+
+/* over the scene: back (top left), full screen (top right, beside the dialog's ✕) */
+.trophy-back,
+.trophy-full-btn {
+  position: absolute;
+  z-index: 4;
+  top: 14px;
+  border: 0;
+  background: none; /* bare: just the words and the icon over the scene */
+  color: #2b2620;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+}
+
+.trophy-back {
+  left: 8px;
+  padding: 9px 10px;
+  font-size: calc(14px * var(--ts));
+}
+
+/* full screen: at the bottom right of the scene, just where the words' fade begins */
+.trophy-full-btn {
+  top: 74px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+}
+
+.trophy-page.is-full .trophy-full-btn {
+  right: 12px;
+}
+
+/* the words, over the bottom of the scene */
+.trophy-info {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 120px 18px calc(26px + var(--safe-bottom, 0px));
+  /* a long, eased fade into the scene: no hard line where the words start */
+  background: linear-gradient(
+    to top,
+    rgba(244, 242, 238, 0.96) 0%,
+    rgba(244, 242, 238, 0.93) 30%,
+    rgba(244, 242, 238, 0.8) 46%,
+    rgba(244, 242, 238, 0.55) 60%,
+    rgba(244, 242, 238, 0.28) 74%,
+    rgba(244, 242, 238, 0.1) 87%,
+    rgba(244, 242, 238, 0) 100%
+  );
+  text-align: center;
+  pointer-events: none;
+}
+
+.trophy-info > * {
+  pointer-events: auto;
+}
+
+.trophy-title {
+  margin: 0 0 2px;
+  font-size: calc(21px * var(--ts)) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: #2b2620 !important;
+}
+
+.trophy-how {
+  margin: 0 0 18px;
+  color: #6b645b;
+  font-size: calc(13.5px * var(--ts));
+}
+
+/* the tier you have and the next one: bare text side by side, a hairline between */
+.trophy-steps {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.trophy-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 22px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.trophy-step + .trophy-step {
+  border-left: 1px solid rgba(43, 38, 32, 0.16);
+}
+
+button.trophy-step {
+  cursor: pointer;
+}
+
+.trophy-unlock {
+  max-width: 300px;
+  margin-left: auto;
+  margin-right: auto;
+  color: #2b2620;
+  font-size: calc(15px * var(--ts));
+  line-height: 1.4;
+}
+
+.trophy-step strong {
+  display: block;
+  font-size: calc(14px * var(--ts));
+}
+
+.trophy-step small {
+  display: block;
+  color: #6b645b;
+  font-size: calc(12px * var(--ts));
+  font-variant-numeric: tabular-nums;
+}
+
+.trophy-step .trophy-bar {
+  width: 96px;
+  background: rgba(43, 38, 32, 0.12);
+}
+
+/* a trophy not earned yet: only its coin, as a shadow */
+.trophy-coin-shadow {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.trophy-coin-shadow .trophy-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scale(3.4);
+  filter: grayscale(1) brightness(0.55) contrast(1.15);
+  opacity: 0.5;
+}
+
+.trophy-card .trophy-coin-shadow {
+  width: 52%;
+  margin: 11% auto 9%;
 }

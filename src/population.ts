@@ -57,6 +57,11 @@ export async function readCountryBlock(center: LngLat, radiusKm: number): Promis
   return readFrom(await load(COUNTRY_URL), center, radiusKm);
 }
 
+/** Cells of any of our single-band COGs (by URL) within `radiusKm` of `center`. */
+export async function readUrlBlock(url: string, center: LngLat, radiusKm: number): Promise<Block> {
+  return readFrom(await load(url), center, radiusKm);
+}
+
 async function readFrom({ image, grid }: Source, center: LngLat, radiusKm: number): Promise<Block> {
   const segments = circleWindows(grid, center, radiusKm);
   if (!segments.length) return { grid, row0: 0, col0: 0, rows: 0, cols: 0, values: new Float32Array(0) };

@@ -75,6 +75,8 @@
 <body>
 <div class="bar">
   <b>Preview</b>
+  <!-- the trophy art: gallery, coin icon editor, silver tuner (dev/trophies.html) -->
+  <div class="group"><a href="/dev/trophies.html" style="text-decoration:none;color:inherit;padding:3px 9px;border:1px solid var(--line);border-radius:999px">🏆 Trophies ↗</a><a href="/dev/trophies.html#icons" style="text-decoration:none;color:inherit;padding:3px 9px;border:1px solid var(--line);border-radius:999px">✏️ Coin icons ↗</a></div>
   <div class="group" id="devices"><span>Devices</span></div>
   <div class="group"><span>Mode</span>
     <label class="chip"><input type="radio" name="mode" value="safari" checked> Safari</label>
@@ -114,6 +116,21 @@
     <button id="lz-pause">❚❚ Pause</button>
     <input type="range" id="lz-t" min="0" max="1000" value="0" style="width: 360px">
     <span class="status-line" id="lz-label">—</span>
+  </div>
+</div>
+<!-- the trophy reveal, frame by frame (trophy-3d.ts window.__reveal): open "Trophy reveal" and tap the new
+     trophies line on the day's card, then pause, drag, or step through it -->
+<div class="bar views">
+  <div class="group"><span>Trophy reveal</span>
+    <button id="rv-play">▶ Play</button>
+    <button id="rv-pause">❚❚ Pause</button>
+    <button id="rv-restart">↺ From the start</button>
+    <button id="rv-b1" title="back 1 second">−1 s</button>
+    <button id="rv-b01" title="back 0.1 second">−0.1</button>
+    <button id="rv-f01" title="on 0.1 second">+0.1</button>
+    <button id="rv-f1" title="on 1 second">+1 s</button>
+    <input type="range" id="rv-t" min="0" max="1000" value="0" style="width: 300px">
+    <span class="status-line" id="rv-label">— (play the Trophy reveal view and tap its trophies line)</span>
   </div>
 </div>
 <div class="stage" id="stage"></div>
@@ -348,6 +365,50 @@ window.previewRender = render;
     if (!dragging) slider.value = Math.round((Math.min(st.T, span) / span) * 1000);
     const phase = st.T >= st.end ? "in the game" : st.T >= st.zoomAt ? `zooming (from ${sec(st.zoomAt)})` : st.T >= st.welcomeAt ? "Welcome back" : Number.isFinite(st.zoomAt) ? "logo" : "logo · waiting for Play now";
     label.textContent = `${sec(st.T)} / ${sec(span)} · ${phase}${st.paused ? " · paused" : ""}`;
+  }, 100);
+}
+
+// ---- the trophy reveal: play / pause / start again / step / drag (trophy-3d.ts window.__reveal) ----
+{
+  const slider = document.getElementById("rv-t");
+  const label = document.getElementById("rv-label");
+  const reveals = () => frames.map((f) => f.iframe.contentWindow?.__reveal).filter(Boolean);
+  const all = (fn) => reveals().forEach(fn);
+  // (nothing playing yet: tap the day card's trophies line, opening the Trophy reveal view first if need be)
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lines = () => frames.map((f) => f.iframe.contentDocument?.querySelector("#trophy-line:not([hidden])")).filter(Boolean);
+  let starting = false;
+  async function start() {
+    if (starting) return;
+    starting = true;
+    try {
+      if (!lines().length) {
+        [...document.querySelectorAll("#views button")].find((b) => b.textContent.trim() === "Trophy reveal")?.click();
+        for (let i = 0; i < 150 && !lines().length; i++) await sleep(100);
+        await sleep(400);
+      }
+      lines().forEach((l) => l.click());
+    } finally {
+      starting = false;
+    }
+  }
+  document.getElementById("rv-play").addEventListener("click", () => (reveals().length ? all((r) => r.play()) : start()));
+  document.getElementById("rv-pause").addEventListener("click", () => all((r) => r.pause()));
+  document.getElementById("rv-restart").addEventListener("click", () => (reveals().length ? all((r) => r.restart()) : start()));
+  for (const [id, d] of [["rv-b1", -1], ["rv-b01", -0.1], ["rv-f01", 0.1], ["rv-f1", 1]])
+    document.getElementById(id).addEventListener("click", () => all((r) => r.set(Math.max(0, r.t + d))));
+  let dragging = false;
+  slider.addEventListener("pointerdown", () => (dragging = true));
+  addEventListener("pointerup", () => (dragging = false));
+  slider.addEventListener("input", () => all((r) => r.set((slider.value / 1000) * r.duration)));
+  // (follow the first screen's reveal)
+  setInterval(() => {
+    const r = reveals()[0];
+    if (!r) return;
+    const t = Math.max(0, r.t), p = r.phases;
+    if (!dragging) slider.value = Math.round((Math.min(t, r.duration) / r.duration) * 1000);
+    const phase = t < p.swell ? "spinning up" : t < p.flash ? "the light swells" : t < p.flash + 1.2 ? "flash → the new ring" : t < p.polish ? "slowing down" : t < p.tink ? "the gleam round the rim" : t < p.done ? "the tink" : "done";
+    label.textContent = `${t.toFixed(2)} s / ${r.duration.toFixed(1)} s · ${phase}${r.held ? " · paused" : ""}`;
   }, 100);
 }
 

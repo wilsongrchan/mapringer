@@ -127,6 +127,35 @@ function friends(name, doneToday, open = null) {
   };
 }
 
+/**
+ * The Leaderboard tab with the same made-up players (src/friends-fake.ts ranks them).
+ * `doneToday`: you've finished today's rings (else the board is locked).
+ * `global`: switch it to Everyone (about sixty made-up strangers, and the "show me" switch).
+ */
+function board(name, doneToday, global = false) {
+  return {
+    name,
+    path: `/?unlimited=0&fakefriends`,
+    once: () => {
+      localStorage.setItem("mapringer:seen-help", "1");
+      clearDay(TODAY);
+      if (doneToday) saveDay(TODAY, ["close", "done", "pass"]);
+      else localStorage.setItem(`mapringer:map:${TODAY}`, MAP);
+    },
+    after: async (iframe) => {
+      const w = await settle(iframe);
+      const doc = w.document;
+      doc.querySelector("#stats-btn").click();
+      await sleep(200);
+      doc.querySelector("#tab-board").click();
+      for (let i = 0; i < 40 && !doc.querySelector(".board-scope button"); i++) await sleep(100);
+      // the tab remembers its scope: set it each time
+      const [friendsBtn, everyoneBtn] = doc.querySelectorAll(".board-scope button");
+      (global ? everyoneBtn : friendsBtn)?.click();
+    },
+  };
+}
+
 // a finished yesterday (the finished-day view), and 30 days of history before it (stats)
 const YESTERDAY = TODAY - 1;
 function seedHistory() {
@@ -212,6 +241,46 @@ const VIEWS = [
       w.document.querySelector("#stats-btn").click();
     },
   },
+  // My World: what you've explored and the ring trophies, from 30 days of made-up history; and one trophy's page
+  // (?alltrophies: one track at each tier, bronze to diamond, one not started, special rings earned)
+  ...[["My World", null], ["My World · a trophy", 0]].map(([name, card]) => ({
+    name,
+    path: `/?day=${YESTERDAY}&unlimited=0&alltrophies`,
+    once: () => {
+      localStorage.setItem("mapringer:seen-help", "1");
+      saveDay(YESTERDAY, ["close", "done", "pass"]);
+      seedHistory();
+    },
+    after: async (iframe) => {
+      const w = await settle(iframe);
+      const doc = w.document;
+      doc.querySelector("#stats-btn").click();
+      await sleep(200);
+      doc.querySelector("#tab-world").click();
+      if (card === null) return;
+      for (let i = 0; i < 100 && !doc.querySelector(".trophy-card"); i++) await sleep(100);
+      doc.querySelectorAll(".trophy-card")[card]?.click();
+    },
+  })),
+  // a brand-new player who has just finished their first day: the day's card says what they earned, and
+  // the preview taps that line itself so the trophy reveal just plays (world-view.ts celebrateTrophy,
+  // trophy-3d.ts celebrateFrom). (In the game it only ever plays when the player taps it.)
+  {
+    name: "Trophy reveal",
+    path: `/?day=${YESTERDAY}&unlimited=0`,
+    before: () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("mapringer:ring:")) localStorage.removeItem(k);
+      localStorage.setItem("mapringer:seen-help", "1");
+      saveDay(YESTERDAY, ["close", "done", "pass"]);
+    },
+    after: async (iframe) => {
+      const w = await settle(iframe);
+      const line = w.document.querySelector("#trophy-line");
+      for (let i = 0; i < 100 && line.hidden; i++) await sleep(100);
+      await sleep(700); // (a moment to see the line on the day's card)
+      line.click();
+    },
+  },
   {
     name: "Map picker",
     path: "/?unlimited=0",
@@ -246,6 +315,10 @@ const VIEWS = [
     },
     after: async () => {}, // (keep the Friends tab the link opens)
   },
+  // the leaderboard: locked until today's rings are done; then friends, or everyone
+  board("Leaderboard · locked", false),
+  board("Leaderboard · friends", true),
+  board("Leaderboard · everyone", true, true),
   ring("How to play", 0, [], {
     after: async (iframe) => {
       const w = await settle(iframe);
