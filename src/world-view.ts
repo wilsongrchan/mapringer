@@ -116,6 +116,42 @@ export function celebrateTrophy(list: NewTrophy[]) {
   regionsOpen = false;
 }
 
+// ---- the dots: trophies (and tiers) earned that you haven't seen in My World yet. The header's stats
+// button and the My World tab get a dot (main.ts), and so do those cards the next time My World opens;
+// opening it counts as seeing them all. (A returning player's first visit since trophies came in: every
+// trophy they've earned is new to them.) ----
+const SEEN_KEY = "mapringer:trophies-seen";
+function earnedKeys(tr: Trophies): string[] {
+  const keys: string[] = [];
+  for (const s of tr.tracks) s.earned.forEach((d, i) => d !== null && keys.push(`${s.def.id}:${i}`));
+  for (const o of tr.oneOffs) if (o.earned !== null) keys.push(o.def.id);
+  return keys;
+}
+function unseenIn(tr: Trophies): Set<string> {
+  let seen: string[] = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+  } catch {
+    /* (no storage, or garbled: all new) */
+  }
+  const had = new Set(seen);
+  return new Set(earnedKeys(tr).filter((k) => !had.has(k)));
+}
+function markSeen(tr: Trophies) {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(earnedKeys(tr)));
+  } catch {
+    /* (no storage) */
+  }
+}
+/** Whether any trophy you've earned is still unseen (for the dots). */
+export async function hasUnseenTrophies(rings: Result[]): Promise<boolean> {
+  return rings.length > 0 && unseenIn(await trophiesFor(rings)).size > 0;
+}
+/** (unseen trophies by id, for the cards' dots: worked out as My World opens) */
+let fresh = new Set<string>();
+const isFresh = (id: string) => [...fresh].some((k) => k === id || k.startsWith(`${id}:`));
+
 export interface WorldCtx {
   rings: () => Result[];
 }
@@ -147,6 +183,8 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
   see.type = "button";
   see.addEventListener("click", () => openRegions(root, trophies));
   head.append(" ", see);
+  fresh = unseenIn(trophies);
+  markSeen(trophies);
   body.replaceChildren(head, trophyGrid(trophies, root));
   if (regionsOpen) openRegions(root, trophies);
   else if (pageFor) openPage(root, trophies, pageFor.id);
@@ -177,7 +215,7 @@ function ringImg(src: string, state: "earned", alt: string) {
 }
 
 function trackCard(s: TrackState, open: () => void): HTMLElement {
-  const card = el("button", "trophy-card");
+  const card = el("button", isFresh(s.def.id) ? "trophy-card has-dot" : "trophy-card");
   card.type = "button";
   const next = nextTier(s);
   card.append(s.tier >= 0 ? ringImg(trophyImage(s.def.icon, TIERS[s.tier]), "earned", `${nameOf(s.def.id)} · ${tierName(s.tier)}`) : coinShadow(s.def.icon, nameOf(s.def.id), "silver"));
@@ -196,7 +234,7 @@ function trackCard(s: TrackState, open: () => void): HTMLElement {
 }
 
 function oneOffCard(o: OneOffState, open: () => void): HTMLElement {
-  const card = el("button", "trophy-card");
+  const card = el("button", isFresh(o.def.id) ? "trophy-card has-dot" : "trophy-card");
   card.type = "button";
   card.append(o.earned !== null ? ringImg(trophyImage(o.def.icon, ONE_OFF_TIER), "earned", nameOf(o.def.id)) : coinShadow(o.def.icon, nameOf(o.def.id), ONE_OFF_TIER));
   card.append(el("strong", "trophy-name", nameOf(o.def.id)));

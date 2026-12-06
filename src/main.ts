@@ -39,7 +39,7 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
-import { celebrateTrophy, newTrophyLine, renderWorld, trophiesNewOn, type NewTrophy } from "./world-view";
+import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, type NewTrophy } from "./world-view";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
@@ -1394,6 +1394,7 @@ lockBtn.addEventListener("click", async () => {
     };
     if (!UNLIMITED) {
       saveResult(result);
+      refreshTrophyDots(); // (a ring can earn a trophy: Ring collector's first, any tier mid-day)
       pushResult(result);
     }
     results[stage] = result;
@@ -2341,9 +2342,20 @@ function showStatsTab(want: StatsTab, fresh = false) {
   $(`tab-${tab}`).scrollIntoView({ block: "nearest", inline: "nearest" });
   if (tab === "friends") renderFriends($("friends-pane"), friendsCtx, fresh);
   if (tab === "board") renderBoard($("board-pane"), boardCtx);
-  if (tab === "world") void renderWorld($("world-pane"), worldCtx);
+  if (tab === "world") void renderWorld($("world-pane"), worldCtx).then(refreshTrophyDots);
 }
 const worldCtx = { rings: () => loadAllDays().flatMap((d) => d.rings.filter((r): r is Result => !!r)) };
+/** A dot on the stats button and the My World tab while a trophy you've earned is still unseen (world-view.ts). */
+function refreshTrophyDots() {
+  hasUnseenTrophies(worldCtx.rings())
+    .then((on) => {
+      $("stats-btn").classList.toggle("has-dot", on);
+      $("tab-world").classList.toggle("has-dot", on);
+    })
+    .catch(() => {}); // (the region data didn't load: no dot this time)
+}
+// (once the game's up: working trophies out reads the region data, which shouldn't hold up the map)
+landingDone.then(() => setTimeout(refreshTrophyDots, 1500));
 $("tab-stats").addEventListener("click", () => showStatsTab("stats"));
 $("tab-world").addEventListener("click", () => showStatsTab("world"));
 $("tab-friends").addEventListener("click", () => showStatsTab("friends", true));

@@ -5115,3 +5115,45 @@ button.trophy-step {
   width: 52%;
   margin: 11% auto 9%;
 }
+
+/* ---- a dot: trophies earned and not yet seen in My World (main.ts refreshTrophyDots, world-view.ts) ---- */
+.new-dot,
+#tab-world.has-dot::after,
+.trophy-card.has-dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* (the header button's ::before and ::after are its rim and its wider tap area: a real element) */
+.new-dot {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
+}
+
+#stats-btn.has-dot .new-dot {
+  display: block;
+}
+
+/* (in the tab's words, like a superscript: clear of the next tab) */
+#tab-world.has-dot::after {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: 0.55em;
+}
+
+.trophy-card {
+  position: relative;
+}
+
+.trophy-card.has-dot::before {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+}

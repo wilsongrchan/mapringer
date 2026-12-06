@@ -591,9 +591,9 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   // not on the game's trophy page, where it scrolls the page
   // In the game you can only pull back a little (the studio round the tapestry stays out of sight): past
   // that it stretches with resistance, and springs back with a small bounce when you let go. The trophy
-  // preview (wheelZoom) zooms all the way out.
+  // preview (wheelZoom) zooms all the way out. In: close enough to see the ring's engraving (owner, 2026-12-06: 0.7 wasn't).
   let zoom = 1, zoomRaw = 1, zoomVel = 0, zoomAt = 0, springing = false;
-  const ZOOM_MIN = 0.7, ZOOM_MAX = opts.wheelZoom ? 2.8 : 1.2, STRETCH = 0.22; // (how far past ZOOM_MAX it gives)
+  const ZOOM_MIN = 0.5, ZOOM_MAX = opts.wheelZoom ? 2.8 : 1.2, STRETCH = 0.22; // (how far past ZOOM_MAX it gives)
   const zoomBy = (f: number) => {
     zoomRaw = Math.min(opts.wheelZoom ? ZOOM_MAX : ZOOM_MAX * 2, Math.max(ZOOM_MIN, zoomRaw * f));
     zoom = zoomRaw <= ZOOM_MAX ? zoomRaw : ZOOM_MAX + STRETCH * (1 - Math.exp(-(zoomRaw - ZOOM_MAX) / STRETCH));
