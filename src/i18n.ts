@@ -360,6 +360,8 @@ const en = {
   trophyNotYet: "Not yet",
   trophyNewOne: (v: Vars) => `🏆 New trophy: ${v.name}${v.tier ? ` · ${v.tier}` : ""} ›`,
   trophyNewMany: (v: Vars) => `🏆 ${v.n} new trophies ›`,
+  // on the day's card when the day earned nothing new but earlier trophies are still unseen (a returning player)
+  trophyUnseen: (v: Vars) => (v.n === "1" ? "🏆 You've earned a trophy ›" : `🏆 You've earned ${v.n} trophies ›`),
   trophyNextNew: (v: Vars) => `Next: ${v.name} ›`,
   regionsSeeAll: "See more",
   regionsTitle: "Countries & regions",
@@ -404,6 +406,13 @@ const en = {
   trophyUnlock_border: "Touch 3 countries or regions with one ring of 50 km or smaller to unlock this trophy",
   trophyUnlock_island: "Touch 15 island countries or regions to unlock this trophy",
   trophyUnlock_hemis: "Place rings on both sides of the equator in one day, on 10 days, to unlock this trophy",
+  // what a tier took, under its name on the trophy page ("Silver / 20 countries & regions / Nov 24")
+  trophyAmount_rings: (v: Vars) => `${v.n} ${v.n === "1" ? "ring" : "rings"}`,
+  trophyAmount_passport: (v: Vars) => `${v.n} countries & regions`,
+  trophyAmount_explorer: (v: Vars) => `${v.n} km² of land`,
+  trophyAmount_bullseye: (v: Vars) => `${v.n} bullseyes`,
+  trophyAmount_streak: (v: Vars) => `${v.n} days in a row`,
+  trophyAmount_perfect: (v: Vars) => `${v.n} perfect ${v.n === "1" ? "day" : "days"}`,
 } satisfies Record<string, Entry>;
 
 export type Key = keyof typeof en;
@@ -719,6 +728,7 @@ const zh: Record<Key, Entry> = {
   trophyNotYet: "未獲得",
   trophyNewOne: (v: Vars) => `🏆 新獎圈：${v.name}${v.tier ? ` · ${v.tier}` : ""} ›`,
   trophyNewMany: (v: Vars) => `🏆 ${v.n} 個新獎圈 ›`,
+  trophyUnseen: (v: Vars) => `🏆 你已獲得 ${v.n} 個獎圈 ›`,
   trophyNextNew: (v: Vars) => `下一個：${v.name} ›`,
   regionsSeeAll: "查看更多",
   regionsTitle: "國家和地區",
@@ -762,6 +772,12 @@ const zh: Record<Key, Entry> = {
   trophyUnlock_border: "用一個 50 公里或以下的圈碰到 3 個國家或地區，就能解鎖這個獎圈",
   trophyUnlock_island: "碰到 15 個島國或島嶼地區，就能解鎖這個獎圈",
   trophyUnlock_hemis: "有 10 天在同一天於赤道南北兩邊都放圈，就能解鎖這個獎圈",
+  trophyAmount_rings: (v: Vars) => `${v.n} 個圈`,
+  trophyAmount_passport: (v: Vars) => `${v.n} 個國家和地區`,
+  trophyAmount_explorer: (v: Vars) => `${v.n} 平方公里陸地`,
+  trophyAmount_bullseye: (v: Vars) => `${v.n} 次 🎯`,
+  trophyAmount_streak: (v: Vars) => `連續 ${v.n} 天`,
+  trophyAmount_perfect: (v: Vars) => `${v.n} 天三圈全 🎯`,
 };
 
 const table: Record<Key, Entry> = LANG === "zh" ? zh : en;

@@ -148,6 +148,11 @@ function markSeen(tr: Trophies) {
 export async function hasUnseenTrophies(rings: Result[]): Promise<boolean> {
   return rings.length > 0 && unseenIn(await trophiesFor(rings)).size > 0;
 }
+/** How many trophies have something unseen (a returning player's day card points them to My World). */
+export async function unseenTrophyCount(rings: Result[]): Promise<number> {
+  if (!rings.length) return 0;
+  return new Set([...unseenIn(await trophiesFor(rings))].map((k) => k.split(":")[0])).size;
+}
 /** (unseen trophies by id, for the cards' dots: worked out as My World opens) */
 let fresh = new Set<string>();
 const isFresh = (id: string) => [...fresh].some((k) => k === id || k.startsWith(`${id}:`));
@@ -360,14 +365,16 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
   const unlock = t(`trophyUnlock_${id}` as Key, { n: track ? valueText(track, track.def.thresholds[0]) : "" });
   info.append(el("h3", "trophy-title", nameOf(id)), el("p", earnedAny ? "trophy-how" : "trophy-how trophy-unlock", earnedAny ? howOf(id) : unlock));
   const steps = el("div", "trophy-steps");
-  const chip = (label: string, sub: string, tier: RingMetal | null, extra?: HTMLElement) => {
+  const chip = (label: string, sub: string, tier: RingMetal | null, extra?: HTMLElement, amount?: string) => {
     const c = el(tier ? "button" : "div", "trophy-step");
     if (tier) {
       (c as HTMLButtonElement).type = "button";
       c.addEventListener("click", () => show3d(tier));
     }
     const txt = el("span", "trophy-step-text");
-    txt.append(el("strong", "", label), el("small", "", sub));
+    txt.append(el("strong", "", label));
+    if (amount) txt.append(el("small", "trophy-step-amount", amount));
+    txt.append(el("small", "", sub));
     c.append(txt);
     if (extra) c.append(extra);
     steps.append(c);
@@ -382,7 +389,8 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
       chip(`${valueText(track, track.value)} / ${valueText(track, track.def.thresholds[0])}`, "", null, bar);
     }
   } else if (track) {
-    if (track.tier >= 0) chip(tierName(track.tier), dateOf(track.earned[track.tier]!), TIERS[track.tier]);
+    if (track.tier >= 0) chip(tierName(track.tier), dateOf(track.earned[track.tier]!), TIERS[track.tier], undefined,
+      t(`trophyAmount_${track.def.id}` as Key, { n: valueText(track, track.def.thresholds[track.tier]) }));
     const next = nextTier(track);
     if (next) {
       const prev = next.tier > 0 ? track.def.thresholds[next.tier - 1] : 0;

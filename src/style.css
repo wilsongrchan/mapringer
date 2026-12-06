@@ -4803,8 +4803,18 @@ dialog.stats .trophies h3 {
   animation: tut-glow 1.6s ease-in-out infinite;
 }
 
+/* and the stats dialog's Trophies tab, until it's opened (a returning player's trophies, or the day's new ones) */
+.stats-tabs button.beckon:not([aria-selected="true"]) {
+  border-radius: 6px;
+  color: var(--fg);
+  background: rgba(228, 87, 46, 0.22);
+  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
+  animation: tut-glow 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .trophy-line.beckon {
+  .trophy-line.beckon,
+  .stats-tabs button.beckon {
     animation: none;
   }
 }

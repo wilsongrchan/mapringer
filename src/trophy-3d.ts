@@ -718,7 +718,8 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
 
   // turning: slowly on its own; drag to spin it (it keeps spinning, slowing back to its own pace)
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const CRUISE = calm || still ? 0 : 0.35; // radians a second
+  // the slow turn stays even with reduced motion (the owner wants it; only the reveal is skipped)
+  const CRUISE = still ? 0 : 0.35; // radians a second
   // the celebration: spin up for SPIN_UP s, flash and turn into the new ring, then settle back to cruising
   // spin up for SPIN_UP s, faster and faster, the light swelling round it at the end; then a dazzling flash,
   // it's the new ring, the tapestry changes inside the flash, and it settles

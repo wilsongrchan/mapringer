@@ -39,7 +39,7 @@ import { cloudEnabled, currentAccount, googleEnabled, maybeSignedIn, onAccount, 
 import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
-import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, type NewTrophy } from "./world-view";
+import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, unseenTrophyCount, type NewTrophy } from "./world-view";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { startGlass } from "./glass";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
@@ -2355,6 +2355,8 @@ function refreshTrophyDots() {
       $("tab-world").classList.toggle("has-dot", on);
       // the day's "new trophy" line glows like the tutorial's lit-up words until the trophies are seen
       $("trophy-line").classList.toggle("beckon", on);
+      $("tab-world").classList.toggle("beckon", on); // the tab's name glows too, until My World opens
+      if (!on && !newTrophies.length) $("trophy-line").hidden = true; // (the "you've earned" line, once seen)
     })
     .catch(() => {}); // (the region data didn't load: no dot this time)
 }
@@ -2373,23 +2375,30 @@ let newTrophiesFor: number | null = null;
 function showNewTrophies(day: number | null) {
   const line = $("trophy-line");
   if (day === null) return void (line.hidden = true);
-  if (newTrophiesFor === day) return void (line.hidden = !newTrophies.length);
+  if (newTrophiesFor === day) return void (line.hidden = !newTrophies.length && !line.classList.contains("beckon"));
   newTrophiesFor = day;
   newTrophies = [];
   line.hidden = true;
   trophiesNewOn(worldCtx.rings(), day)
-    .then((list) => {
+    .then(async (list) => {
       if (newTrophiesFor !== day) return;
       newTrophies = list;
       line.hidden = !list.length;
       if (list.length) line.textContent = newTrophyLine(list);
+      else {
+        // nothing new today, but trophies from earlier days not seen yet (a returning player): point to them
+        const n = await unseenTrophyCount(worldCtx.rings());
+        if (newTrophiesFor !== day) return;
+        line.hidden = !n;
+        if (n) line.textContent = t("trophyUnseen", { n: String(n) });
+      }
       refreshTrophyDots();
     })
     .catch((e) => console.warn("new trophies", e));
 }
 $("trophy-line").addEventListener("click", () => {
-  if (!newTrophies.length) return;
   $("trophy-line").classList.remove("beckon");
+  if (!newTrophies.length) return void openStats("world"); // (earlier unseen trophies: their cards reveal on opening)
   celebrateTrophy(newTrophies);
   openStats("world");
 });
