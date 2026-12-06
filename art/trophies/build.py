@@ -39,7 +39,7 @@ MET = {
     "silver": principled("silver", srgb("#f4f0ea"), 1, 0.07),   # warm bright white, not cool grey steel
     "gold": principled("gold", srgb("#f2bf52"), 1, 0.2),
     "plat": principled("plat", srgb("#e8e6e2"), 1, 0.14),
-    "rose": principled("rose", srgb("#f4a173"), 1, 0.18),       # the special rings: a rose gold leaning orange
+    "rose": principled("rose", srgb(os.environ.get("ROSE", "#f4bcae")), 1, 0.18),       # the special rings: a light, pink rose gold (owner, 2026-12-06: the orange one was too like bronze); ROSE=#hex to try another
 }
 _FROST = {}
 def frosted(m):

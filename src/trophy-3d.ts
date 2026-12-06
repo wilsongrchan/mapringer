@@ -56,7 +56,7 @@ function coinMaterial(tier: RingMetal, frosted: boolean): THREE.Material {
     return frosted
       ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.5, transmission: 1, ior: 2.42, thickness: 0.03 })
       : new THREE.MeshStandardMaterial({ color: 0xe8e6e2, metalness: 1, roughness: 0.14 }); // platinum, the device frosted crystal
-  const tint = { bronze: [0xc98552, 0.28], silver: [0xf4f0ea, 0.07], gold: [0xf2bf52, 0.2], special: [0xf4a173, 0.18] }[tier];
+  const tint = { bronze: [0xc98552, 0.28], silver: [0xf4f0ea, 0.07], gold: [0xf2bf52, 0.2], special: [0xf4bcae, 0.18] }[tier];
   return new THREE.MeshStandardMaterial({ color: tint[0], metalness: 1, roughness: frosted ? 0.55 : tint[1] });
 }
 
@@ -206,7 +206,7 @@ function room(drape: THREE.Texture, hang: Hang): THREE.Group {
 }
 
 /** The celebration's light, tinted to suit each ring's tapestry (light yellow, light blue, soft peach…). */
-const LIGHT_TINT: Record<RingMetal, number> = { bronze: 0xffdcc4, silver: 0xd8e8ff, gold: 0xfff0bc, diamond: 0xeedcff, special: 0xffd6b8 };
+const LIGHT_TINT: Record<RingMetal, number> = { bronze: 0xffdcc4, silver: 0xd8e8ff, gold: 0xfff0bc, diamond: 0xeedcff, special: 0xffd8d0 };
 
 /** A trophy not earned yet: its coin dark and dull, a shadow of what it'll be. */
 const SHADOW_COIN = new THREE.MeshStandardMaterial({ color: 0x55545a, metalness: 0.35, roughness: 0.75 });
