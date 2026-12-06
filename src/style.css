@@ -5166,34 +5166,3 @@ button.trophy-step {
   top: 7px;
   right: 7px;
 }
-
-/* ---- the challenge card and the results card: frosted glass (磨沙), the header buttons' glass made
-   denser: a light milky fill that blurs and saturates the map heavily, so dark text stays easy to read;
-   a faint bright rim, a soft shadow, no outline. --glass-fill sets how opaque it is. ---- */
-.challenge.card,
-.result.card {
-  --glass-fill: rgba(250, 250, 252, 0.68);
-  --glass-rim: rgba(255, 255, 255, 0.55);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%),
-    var(--glass-fill);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
-  border: none;
-  box-shadow:
-    inset 0 0 0 0.5px var(--glass-rim),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 8px 28px rgba(0, 0, 0, 0.16);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(.challenge.card, .result.card) {
-    --glass-fill: rgba(36, 38, 44, 0.62);
-    --glass-rim: rgba(255, 255, 255, 0.14);
-  }
-}
-
-:root[data-theme="dark"] :is(.challenge.card, .result.card) {
-  --glass-fill: rgba(36, 38, 44, 0.62);
-  --glass-rim: rgba(255, 255, 255, 0.14);
-}
