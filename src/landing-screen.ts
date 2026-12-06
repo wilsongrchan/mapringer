@@ -179,7 +179,11 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   const showLabels = hideLabels(map);
 
   // the map's globe, shrunk to the artwork's (its size, where it has it)
+  // (only while the landing's showing its small globe: the map's "load" can come late, on a slow
+  // phone after the zoom's over, and shrank the game's map for good, 2026-12-06)
+  let fitting = true;
   const fit = () => {
+    if (!fitting) return;
     const a = artGlobe();
     const r = globeRadiusPx(map);
     const shrunk = a.r / r;
@@ -247,6 +251,7 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
   /** The zoom in, worked out as it starts: from where the globe's turned to now, to target()'s camera. */
   const planZoom = (): Zoom => {
     removeEventListener("resize", fit);
+    fitting = false;
     const startT = zoomStart();
     map.setCenter([lngAt(startT), lat]);
     haze(0);
@@ -309,6 +314,7 @@ export function runLanding(map: maplibregl.Map, returning: boolean, target: () =
     body.classList.remove("landing-zoom");
     for (const el of [$("map"), mark]) el.removeAttribute("style");
     $("space-art").style.transform = $("space-art-wide").style.transform = "";
+    fitting = true;
     fit();
     addEventListener("resize", fit);
     haze(0);
