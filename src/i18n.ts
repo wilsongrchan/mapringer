@@ -371,7 +371,7 @@ const en = {
   trophyEarned: "Earned",
   trophy3dLoading: "Loading the 3D ring…",
   trophyClose: "Close",
-  trophy_rings: "Ring collector",
+  trophy_rings: "MapRinger",
   trophyHow_rings: "Total rings placed",
   trophy_passport: "Passport",
   trophyHow_passport: "Countries & regions your rings have touched (land only)",
