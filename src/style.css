@@ -4715,6 +4715,10 @@ body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-h
   white-space: nowrap;
 }
 
+.world-line {
+  display: block;
+}
+
 .regions-back {
   margin: 0 0 6px;
 }

@@ -178,11 +178,16 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
     return;
   }
   const head = el("p", "world-headline");
-  head.innerHTML = t("worldHeadline", { regions: trophies.regions.length, area: fmt(trophies.areaKm2) });
+  // countries & regions, with "See more" right after them; the area explored on its own line
+  const regionsLine = el("span", "world-line");
+  regionsLine.innerHTML = t("worldRegions", { regions: trophies.regions.length });
   const see = el("button", "link-btn world-see-all", t("regionsSeeAll"));
   see.type = "button";
   see.addEventListener("click", () => openRegions(root, trophies));
-  head.append(" ", see);
+  regionsLine.append(" ", see);
+  const areaLine = el("span", "world-line");
+  areaLine.innerHTML = t("worldArea", { area: fmt(trophies.areaKm2) });
+  head.append(regionsLine, areaLine);
   fresh = unseenIn(trophies);
   markSeen(trophies);
   body.replaceChildren(head, trophyGrid(trophies, root));
