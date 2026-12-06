@@ -191,7 +191,8 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
   // (kept for the visit: My World drawn again, the cards not opened yet keep their dots and reveals)
   for (const k of unseenIn(trophies)) fresh.add(k);
   markSeen(trophies);
-  body.replaceChildren(head, trophyGrid(trophies, root));
+  // (at the bottom: what counts)
+  body.replaceChildren(head, trophyGrid(trophies, root), el("p", "world-note world-foot", t("worldDailyOnly")));
   if (regionsOpen) openRegions(root, trophies);
   else if (pageFor) openPage(root, trophies, pageFor.id);
 }
