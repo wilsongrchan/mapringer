@@ -706,7 +706,7 @@ const zh: Record<Key, Entry> = {
   worldEmpty: "鎖定一個每日圈就會開始探索。每個每日圈都算，不論分數。",
   worldError: "載入地圖資料失敗，請檢查網路後再試。",
   trophiesTitle: "獎圈",
-  trophiesOneOffs: "特別圈",
+  trophiesOneOffs: "特別獎圈",
   tierBronze: "銅圈",
   tierSilver: "銀圈",
   tierGold: "金圈",
