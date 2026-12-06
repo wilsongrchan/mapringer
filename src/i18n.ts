@@ -705,7 +705,7 @@ const zh: Record<Key, Entry> = {
   worldArea: (v: Vars) => `已探索 <strong>${v.area}</strong> 平方公里`,
   worldLoading: "正在計算你去過的地方…",
   worldEmpty: "鎖定一個每日圈就會開始探索。每個每日圈都算，不論分數。",
-  worldDailyOnly: "只有每日挑戰放下的圈才會計算，練習的圈不計。",
+  worldDailyOnly: "只計算每日挑戰放下的圈，練習不算入獎圈",
   worldError: "載入地圖資料失敗，請檢查網路後再試。",
   trophiesTitle: "獎圈",
   trophiesOneOffs: "特別獎圈",
