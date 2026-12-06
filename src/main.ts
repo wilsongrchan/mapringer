@@ -2351,6 +2351,8 @@ function refreshTrophyDots() {
     .then((on) => {
       $("stats-btn").classList.toggle("has-dot", on);
       $("tab-world").classList.toggle("has-dot", on);
+      // the day's "new trophy" line glows like the tutorial's lit-up words until the trophies are seen
+      $("trophy-line").classList.toggle("beckon", on);
     })
     .catch(() => {}); // (the region data didn't load: no dot this time)
 }
@@ -2379,11 +2381,13 @@ function showNewTrophies(day: number | null) {
       newTrophies = list;
       line.hidden = !list.length;
       if (list.length) line.textContent = newTrophyLine(list);
+      refreshTrophyDots();
     })
     .catch((e) => console.warn("new trophies", e));
 }
 $("trophy-line").addEventListener("click", () => {
   if (!newTrophies.length) return;
+  $("trophy-line").classList.remove("beckon");
   celebrateTrophy(newTrophies);
   openStats("world");
 });

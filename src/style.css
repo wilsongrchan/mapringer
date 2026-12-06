@@ -4797,6 +4797,25 @@ dialog.stats .trophies h3 {
   font-weight: 600;
 }
 
+/* new trophies not seen yet: lit up like the tutorial's words, to be tapped (text kept in line) */
+.trophy-line.beckon {
+  width: fit-content;
+  max-width: calc(100% + 16px);
+  margin-left: -8px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(228, 87, 46, 0.22);
+  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
+  animation: tut-glow 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trophy-line.beckon {
+    animation: none;
+  }
+}
+
 /* the next of the day's new trophies: beside the full-screen button */
 .trophy-next-new {
   position: absolute;
