@@ -1833,14 +1833,7 @@ dialog.confirm .dialog-actions button {
   line-height: 1;
 }
 
-/* dialogs are solid, so the game behind doesn't show through the text */
-dialog.card {
-  background: var(--bg);
-}
-
-.dialog-head {
-  background: var(--bg);
-}
+/* (dialogs are frosted glass: see "frosted glass" near the end) */
 
 /* focus ring on ✕ only for keyboard users (it gets focus when the dialog opens) */
 .dialog-x:focus:not(:focus-visible) {
@@ -5184,4 +5177,170 @@ button.trophy-step {
   position: absolute;
   top: 7px;
   right: 7px;
+}
+
+/* ---- frosted glass (磨沙): the challenge card, the results card and every dialog ----
+   Clear but frosted: a light milky fill over a blur (the map shows through as soft shapes and colour),
+   a fine grain so it reads as frosted rather than clear (in the background, so it stays put
+   while a dialog scrolls), a faint bright rim, a soft shadow, no outline. Glass never sits on glass: whatever glass a dialog covers steps aside while it's
+   open (glass.ts). --glass-fill sets how opaque it is. */
+:root {
+  --glass-fill: rgba(246, 246, 248, 0.56);
+  --glass-rim: rgba(255, 255, 255, 0.6);
+  --glass-sheen: rgba(255, 255, 255, 0.3);
+  --glass-blur: blur(22px) saturate(170%);
+  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.08'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass-fill: rgba(30, 32, 38, 0.56);
+    --glass-rim: rgba(255, 255, 255, 0.13);
+    --glass-sheen: rgba(255, 255, 255, 0.05);
+    --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+:root[data-theme="dark"] {
+  --glass-fill: rgba(30, 32, 38, 0.56);
+  --glass-rim: rgba(255, 255, 255, 0.13);
+  --glass-sheen: rgba(255, 255, 255, 0.05);
+  --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.challenge.card,
+.result.card,
+dialog.card {
+  /* (backgrounds stay put while a dialog's words scroll over them) */
+  background:
+    var(--glass-grain),
+    linear-gradient(180deg, var(--glass-sheen), transparent 40%),
+    var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: none;
+  box-shadow:
+    inset 0 0 0 0.5px var(--glass-rim),
+    inset 0 1px 0 var(--glass-sheen),
+    0 10px 32px rgba(0, 0, 0, 0.18);
+}
+
+/* the sticky title bar of a scrolling dialog: clear (a fill of its own shows as a band) until
+   the dialog scrolls, then the glass's fill, so the words scrolling under it don't show (glass.ts) */
+dialog.card .dialog-head {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: background 0.15s;
+}
+
+dialog.card.scrolled .dialog-head {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* on the clearer glass, grey words need to be a little darker (light mode) */
+:is(.challenge.card, .result.card, dialog.card) {
+  --muted: #434955;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.challenge.card, .result.card, dialog.card) {
+    --muted: #a3aab6;
+  }
+}
+
+:root[data-theme="dark"] :is(.challenge.card, .result.card, dialog.card) {
+  --muted: #a3aab6;
+}
+
+/* a dialog's backdrop: lighter, so the frosted glass still has the map to frost */
+dialog.card::backdrop {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+/* Lock in and zoom out: liquid glass, like the header's buttons (blur and saturate the map, a faint
+   sheen, a rim brightest at the top left, no grain). Zoom out is the header's grey glass; Lock in
+   is the same glass tinted orange (white words stay readable) and keeps its breathing glow. */
+.lock-ring,
+.globe-btn {
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.3);
+}
+
+.lock-ring {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 55%),
+    rgba(208, 70, 33, 0.84);
+}
+
+.lock-ring.need-zoom {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%),
+    rgba(120, 120, 128, 0.42);
+}
+
+/* (both: the sheen spans the clear border too; sized to the inside, it repeats there as bands) */
+.lock-ring,
+.lock-ring.need-zoom {
+  background-origin: border-box;
+}
+
+.globe-btn {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 55%),
+    rgba(120, 120, 128, 0.3);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.globe-btn svg {
+  position: relative;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.3));
+}
+
+@media (hover: hover) {
+  .globe-btn:hover {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 55%),
+      rgba(130, 130, 138, 0.38);
+  }
+}
+
+/* the rim: 1 px, faint, brightest at the top left (as the header's; Lock in's sits over its
+   clear border, which becomes the spinner while counting) */
+.lock-ring::after,
+.globe-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.4),
+    rgba(255, 255, 255, 0.1) 40%,
+    rgba(255, 255, 255, 0.04) 65%,
+    rgba(255, 255, 255, 0.2)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.lock-ring::after {
+  inset: -4px;
+}
+
+/* glass that a dialog covers steps aside until it closes (glass.ts) */
+.glass-covered {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 0.18s, visibility 0s 0.18s !important;
 }

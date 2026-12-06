@@ -41,6 +41,7 @@ import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
 import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, type NewTrophy } from "./world-view";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
+import { startGlass } from "./glass";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -74,6 +75,7 @@ function dist(km: number): string {
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
 applyStaticText();
+startGlass();
 
 // Test options: ?day=N plays puzzle #N; ?unlimited (on by default in dev,
 // ?unlimited=0 to turn off) allows unlimited attempts, endless random
