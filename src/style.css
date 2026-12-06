@@ -4896,6 +4896,16 @@ dialog.stats.trophy-open .dialog-x {
   top: calc(14px + var(--safe-top));
 }
 
+/* full screen is for admiring it: no words at all (the name, back, tiers), only the button out */
+.trophy-page.is-full .trophy-back,
+.trophy-page.is-full .trophy-info > :not(.trophy-full-btn) {
+  visibility: hidden;
+}
+
+.trophy-page.is-full .trophy-info {
+  background: none;
+}
+
 .trophy-stage {
   position: absolute;
   inset: 0;
