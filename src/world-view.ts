@@ -402,7 +402,8 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
     });
     info.append(see);
   }
-  info.append(full); // (placed at the info's top right: the bottom right of the scene)
+  // (not earned yet, only a flat grey coin: nothing to admire full screen)
+  if (earnedAny) info.append(full); // (placed at the info's top right: the bottom right of the scene)
   page.append(stage, info, back);
 
   // the showcase starts by itself; the picture stays if 3D can't run
