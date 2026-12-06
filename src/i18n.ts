@@ -711,7 +711,7 @@ const zh: Record<Key, Entry> = {
   tierSilver: "銀圈",
   tierGold: "金圈",
   tierDiamond: "鑽石圈",
-  trophyProgress: (v: Vars) => `${v.tier} ${v.have}/${v.need}`,
+  trophyProgress: (v: Vars) => `${v.have}/${v.need} ${v.tier}`,
   trophyNotStarted: "尚未開始",
   trophyAllRings: "已解鎖所有級別",
   trophyNotYet: "未獲得",
