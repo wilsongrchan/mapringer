@@ -4619,7 +4619,7 @@ body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-h
 }
 
 .trophies h3 {
-  margin: 2px 0 6px;
+  margin: 26px 0 8px; /* (room above Ring trophies and Special rings) */
 }
 
 .trophy-grid {
@@ -4860,9 +4860,9 @@ dialog.stats.trophy-open .dialog-head {
   backdrop-filter: none;
 }
 
+/* (on a trophy's page the ✕ goes: the way out is back, to the trophies) */
 dialog.stats.trophy-open .dialog-x {
-  position: relative;
-  z-index: 6;
+  display: none;
 }
 
 .trophy-page {
@@ -4987,8 +4987,9 @@ dialog.stats.trophy-open .dialog-x {
 
 .trophy-back {
   left: 8px;
-  padding: 9px 10px;
-  font-size: calc(14px * var(--ts));
+  padding: 6px 12px;
+  font-size: calc(22px * var(--ts));
+  line-height: 1;
 }
 
 /* full screen: at the bottom right of the scene, just where the words' fade begins */

@@ -83,12 +83,15 @@ function drapeGeometry(h: Hang): THREE.BufferGeometry {
   const zw = WALL + 0.12;
   const drop = TOP - (FLOOR + 0.014 + BEND); // the hanging part
   const arc = (Math.PI / 2) * BEND;
+  // the carpet runs on past the artwork's end (its last row of colour carried on) out of view, so no
+  // tapestry's carpet stops short in front of you (the special rings' hangs longer, leaving less carpet)
+  const END = L + 8;
   const sList: number[] = [];
   for (let v = 0; v < L; ) {
     sList.push(v);
     v += v > drop - 1.6 && v < drop + arc + 1.2 ? 0.02 : 0.05; // finer through the bend
   }
-  sList.push(L);
+  sList.push(L, L + 1, L + 3, END);
   const ns = sList.length - 1;
   const nx = 64;
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -117,7 +120,7 @@ function drapeGeometry(h: Hang): THREE.BufferGeometry {
       const fold = Math.sin(u * Math.PI * 2 * 4.5 + 0.6) * 0.07 + Math.sin(u * Math.PI * 2 * 9.2 + 1.7) * 0.022 + Math.sin(u * Math.PI * 2 * 17 + 0.3) * 0.006;
       const off = fold * amp + ripple * 0.005 * (1 + Math.sin(u * Math.PI * 2 * 3 + s * 2)); // (the ripple only ever rises)
       pos.push(x, y + ny * off, z + nz * off);
-      uv.push(u, 1 - s / L);
+      uv.push(u, 1 - s / L); // (past the end the artwork's clamped to its last row; the weave carries on)
     }
   }
   for (let j = 0; j < ns; j++)
@@ -584,10 +587,13 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     const halfW = Math.atan(Math.tan(halfH) * camera.aspect);
     // (a tall phone screen: closer, the ring nearly across it and the tapestry and carpet filling the frame,
     // not a small ring in a tall room; owner, 2026-12-06)
-    const across = halfW < halfH ? 0.95 : 1.5;
+    // Full screen has no words over the bottom: the ring in the middle, all of it in view (owner, 2026-12-06)
+    const full = !!host.closest(".is-full");
+    const across = full ? (halfW < halfH ? 1.12 : 1.6) : halfW < halfH ? 0.95 : 1.5;
     const d = Math.max(4.6, across / Math.tan(Math.min(halfH, halfW))) * zoom; // the ring with room round it
-    camera.position.set(0, 0.45 + (zoom - 1) * 0.35, d); // a touch higher as it pulls back, to see the carpet
-    camera.lookAt(look);
+    const lift = full ? 0.3 : 0; // (the ring sits a little high for the words; not in full screen)
+    camera.position.set(0, 0.45 + lift + (zoom - 1) * 0.35, d); // a touch higher as it pulls back, to see the carpet
+    camera.lookAt(look.x, look.y + lift, look.z);
     camera.updateProjectionMatrix();
   };
   // zoom: pinch (two fingers, or a trackpad pinch); the plain scroll wheel too where asked (the trophy preview),
@@ -595,7 +601,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   // In the game you can only pull back a little (the studio round the tapestry stays out of sight): past
   // that it stretches with resistance, and springs back with a small bounce when you let go. The trophy
   // preview (wheelZoom) zooms all the way out. In: close enough to see the ring's engraving (owner, 2026-12-06: 0.7 wasn't).
-  let zoom = 1, zoomRaw = 1, zoomVel = 0, zoomAt = 0, springing = false;
+  let zoom = 1, zoomRaw = 1, zoomAt = 0, springing = false;
   const ZOOM_MIN = 0.5, ZOOM_MAX = opts.wheelZoom ? 2.8 : 1.2, STRETCH = 0.22; // (how far past ZOOM_MAX it gives)
   const zoomBy = (f: number) => {
     zoomRaw = Math.min(opts.wheelZoom ? ZOOM_MAX : ZOOM_MAX * 2, Math.max(ZOOM_MIN, zoomRaw * f));
@@ -604,17 +610,37 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     springing = false;
     size();
   };
-  /** After a pull past the limit: spring back to it, overshooting a touch (a damped spring). */
-  const springZoom = (dt: number) => {
+  /**
+   * After a pull past the limit: back to it the way the game's globe springs back from a pinch (main.ts:
+   * 560 ms, cubic-bezier(0.34, 1.56, 0.64, 1), one small overshoot, then still; owner, 2026-12-06: the
+   * old spring wobbled too much).
+   */
+  const SPRING_MS = 560;
+  const ease = (x: number) => {
+    // cubic-bezier(0.34, 1.56, 0.64, 1): solve for t where the curve's x is `x`, return its y
+    const bx = (t: number) => 3 * (1 - t) * (1 - t) * t * 0.34 + 3 * (1 - t) * t * t * 0.64 + t * t * t;
+    const by = (t: number) => 3 * (1 - t) * (1 - t) * t * 1.56 + 3 * (1 - t) * t * t * 1 + t * t * t;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) {
+      const m = (lo + hi) / 2;
+      if (bx(m) < x) lo = m;
+      else hi = m;
+    }
+    return by((lo + hi) / 2);
+  };
+  let springFrom = 0, springAt = 0;
+  const springZoom = () => {
     const held = touches.size === 2 || performance.now() - zoomAt < 140;
     if (held || (!springing && zoom <= ZOOM_MAX)) return;
-    springing = true;
-    zoomVel += (ZOOM_MAX - zoom) * 170 * dt;
-    zoomVel *= Math.exp(-11 * dt);
-    zoom += zoomVel * dt;
-    if (Math.abs(zoom - ZOOM_MAX) < 0.0008 && Math.abs(zoomVel) < 0.01) {
+    if (!springing) {
+      springing = true;
+      springFrom = zoom;
+      springAt = performance.now();
+    }
+    const k = Math.min(1, (performance.now() - springAt) / SPRING_MS);
+    zoom = springFrom + (ZOOM_MAX - springFrom) * ease(k);
+    if (k >= 1) {
       zoom = ZOOM_MAX;
-      zoomVel = 0;
       springing = false;
     }
     zoomRaw = Math.min(zoom, ZOOM_MAX);
@@ -627,6 +653,10 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   }, { passive: false });
   const ro = new ResizeObserver(size);
   ro.observe(host);
+  // (in and out of full screen: the page's class changes, sometimes after its size does)
+  const page = host.closest(".trophy-page");
+  const mo = new MutationObserver(size);
+  if (page) mo.observe(page, { attributes: true, attributeFilter: ["class"] });
   size();
 
   // turning: slowly on its own; drag to spin it (it keeps spinning, slowing back to its own pace)
@@ -878,7 +908,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     if (!canvas.isConnected) return dispose();
     const dt = Math.min(0.05, clock.getDelta());
     if (!host.offsetParent) return; // the dialog's closed or the page is hidden: don't draw
-    springZoom(dt);
+    springZoom();
     if (pose) {
       spin.rotation.y = pose.from + pose.turn * Math.PI * 2;
       trophy.rotation.x = 0;
@@ -929,6 +959,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
       mt.emissiveIntensity = was.i;
     }
     ro.disconnect();
+    mo.disconnect();
     env.dispose();
     envOld?.dispose();
     pmrem.dispose();

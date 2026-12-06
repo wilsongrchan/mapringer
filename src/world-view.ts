@@ -188,7 +188,8 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
   const areaLine = el("span", "world-line");
   areaLine.innerHTML = t("worldArea", { area: fmt(trophies.areaKm2) });
   head.append(regionsLine, areaLine);
-  fresh = unseenIn(trophies);
+  // (kept for the visit: My World drawn again, the cards not opened yet keep their dots and reveals)
+  for (const k of unseenIn(trophies)) fresh.add(k);
   markSeen(trophies);
   body.replaceChildren(head, trophyGrid(trophies, root));
   if (regionsOpen) openRegions(root, trophies);
@@ -199,14 +200,32 @@ function trophyGrid(tr: Trophies, root: HTMLElement): HTMLElement {
   const box = el("div", "trophies");
   box.append(el("h3", "", t("trophiesTitle")));
   const grid = el("div", "trophy-grid");
-  for (const s of tr.tracks) grid.append(trackCard(s, () => openPage(root, tr, s.def.id)));
+  for (const s of tr.tracks) grid.append(trackCard(s, () => openFresh(root, tr, s.def.id)));
   box.append(grid);
   const shown = tr.oneOffs.filter((o) => !o.def.hidden || o.earned !== null);
   box.append(el("h3", "", t("trophiesOneOffs")));
   const og = el("div", "trophy-grid one-offs");
-  for (const o of shown) og.append(oneOffCard(o, () => openPage(root, tr, o.def.id)));
+  for (const o of shown) og.append(oneOffCard(o, () => openFresh(root, tr, o.def.id)));
   box.append(og);
   return box;
+}
+
+/**
+ * Open a trophy's page from its card. One with a dot (earned but not seen yet: a returning player's
+ * trophies from before, or ones whose day's card wasn't tapped) plays its reveal the first time, from the
+ * ring they'd seen before (or the shadow coin) to the one they have now (owner, 2026-12-06).
+ */
+function openFresh(root: HTMLElement, tr: Trophies, id: string) {
+  if (isFresh(id)) {
+    const track = tr.tracks.find((s) => s.def.id === id);
+    if (track && track.tier >= 0) {
+      // (the lowest tier not seen yet: the reveal starts from the one below it)
+      const firstNew = Math.min(...[...fresh].filter((k) => k.startsWith(`${id}:`)).map((k) => +k.split(":")[1]));
+      celebrate = { id, from: firstNew > 0 ? TIERS[firstNew - 1] : "shadow", to: TIERS[track.tier], tier: track.tier };
+    } else if (!track) celebrate = { id, from: "shadow", to: ONE_OFF_TIER, tier: null };
+    celebrateQueue = [];
+  }
+  openPage(root, tr, id);
 }
 
 function ringImg(src: string, state: "earned", alt: string) {
@@ -222,6 +241,7 @@ function ringImg(src: string, state: "earned", alt: string) {
 function trackCard(s: TrackState, open: () => void): HTMLElement {
   const card = el("button", isFresh(s.def.id) ? "trophy-card has-dot" : "trophy-card");
   card.type = "button";
+  card.dataset.id = s.def.id;
   const next = nextTier(s);
   card.append(s.tier >= 0 ? ringImg(trophyImage(s.def.icon, TIERS[s.tier]), "earned", `${nameOf(s.def.id)} · ${tierName(s.tier)}`) : coinShadow(s.def.icon, nameOf(s.def.id), "silver"));
   card.append(el("strong", "trophy-name", nameOf(s.def.id)));
@@ -241,6 +261,7 @@ function trackCard(s: TrackState, open: () => void): HTMLElement {
 function oneOffCard(o: OneOffState, open: () => void): HTMLElement {
   const card = el("button", isFresh(o.def.id) ? "trophy-card has-dot" : "trophy-card");
   card.type = "button";
+  card.dataset.id = o.def.id;
   card.append(o.earned !== null ? ringImg(trophyImage(o.def.icon, ONE_OFF_TIER), "earned", nameOf(o.def.id)) : coinShadow(o.def.icon, nameOf(o.def.id), ONE_OFF_TIER));
   card.append(el("strong", "trophy-name", nameOf(o.def.id)));
   card.append(el("span", "trophy-sub", o.earned !== null ? dateOf(o.earned) : t("trophyNotYet")));
@@ -261,6 +282,9 @@ function coinShadow(coin: string, alt: string, metal: RingMetal) {
  */
 function openPage(root: HTMLElement, tr: Trophies, id: string) {
   pageFor = { id };
+  // seen now: its dot goes, and it won't play again
+  for (const k of [...fresh]) if (k === id || k.startsWith(`${id}:`)) fresh.delete(k);
+  root.querySelectorAll<HTMLElement>(".trophy-card.has-dot").forEach((c) => c.dataset.id === id && c.classList.remove("has-dot"));
   root.querySelector(".trophy-page")?.remove();
   const dialog = root.closest("dialog");
   const page = el("div", "trophy-page");
@@ -271,8 +295,11 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
     root.classList.remove("paging");
     dialog?.classList.remove("trophy-open");
   };
-  const back = el("button", "trophy-back", `← ${t("trophiesTitle")}`);
+  // back: just the arrow (its name for screen readers)
+  const back = el("button", "trophy-back", "←");
   back.type = "button";
+  back.setAttribute("aria-label", t("trophiesTitle"));
+  back.title = t("trophiesTitle");
   back.addEventListener("click", close);
 
   const track = tr.tracks.find((s) => s.def.id === id);
