@@ -4618,8 +4618,9 @@ body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-h
   font-size: calc(14px * var(--ts));
 }
 
-.trophies h3 {
-  margin: 26px 0 8px; /* (room above Ring trophies and Special rings) */
+/* (room above Ring trophies and Special rings: as between the Stats tab's sections) */
+dialog.stats .trophies h3 {
+  margin: 24px 0 6px;
 }
 
 .trophy-grid {
