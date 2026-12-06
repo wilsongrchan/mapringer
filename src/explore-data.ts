@@ -63,6 +63,7 @@ export async function loadRingFacts(rings: Result[]): Promise<{ facts: RingFacts
       lng: r.lng,
       grade: r.grade,
       target: ringFor(r.puzzle, r.stage).target,
+      radiusKm: ringFor(r.puzzle, r.stage).radiusKm,
       regions: fps[i].regions,
       areaAfter: explored.km2,
     };

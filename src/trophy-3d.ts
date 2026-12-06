@@ -582,7 +582,10 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     // far enough back that the ring (and a little of the room) fits across a narrow stage
     const halfH = THREE.MathUtils.degToRad(camera.fov / 2);
     const halfW = Math.atan(Math.tan(halfH) * camera.aspect);
-    const d = Math.max(4.6, 1.5 / Math.tan(Math.min(halfH, halfW))) * zoom; // the ring with room round it
+    // (a tall phone screen: closer, the ring nearly across it and the tapestry and carpet filling the frame,
+    // not a small ring in a tall room; owner, 2026-12-06)
+    const across = halfW < halfH ? 0.95 : 1.5;
+    const d = Math.max(4.6, across / Math.tan(Math.min(halfH, halfW))) * zoom; // the ring with room round it
     camera.position.set(0, 0.45 + (zoom - 1) * 0.35, d); // a touch higher as it pulls back, to see the carpet
     camera.lookAt(look);
     camera.updateProjectionMatrix();

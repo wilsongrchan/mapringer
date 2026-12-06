@@ -27,6 +27,7 @@ export interface RingFacts {
   lng: number;
   grade: Grade;
   target: number;
+  radiusKm: number;
   /** Regions its land touches (regions.json, 1-based). */
   regions: number[];
   /** Merged land area explored once this ring was added (km²). */
@@ -44,6 +45,8 @@ interface Tally {
   streak: number;
   bestStreak: number;
   perfectDays: number;
+  /** Days with rings both north and south of the equator. */
+  bothSidesDays: number;
 }
 
 export interface TrackDef {
@@ -65,6 +68,14 @@ export interface OneOffDef {
 }
 
 export const GHOST_TOWN_MAX = 20_000;
+// The special rings (owner, 2026-12-06: the first rules were too easy; re-checked for everyone):
+/** Border jumper: one ring this small (or smaller) touching BORDER_REGIONS countries & regions (a tri-border hunt; a giant ring 3 got it for free). */
+export const BORDER_MAX_KM = 50;
+export const BORDER_REGIONS = 3;
+/** Island hopper: island countries & regions touched, all told. */
+export const ISLANDS = 15;
+/** Both sides: days with rings north and south of the equator. */
+export const BOTH_SIDES_DAYS = 10;
 
 export const TRACKS: TrackDef[] = [
   { id: "rings", icon: "rings", thresholds: [1, 30, 120, 360], value: (t) => t.rings },
@@ -77,9 +88,9 @@ export const TRACKS: TrackDef[] = [
 
 const ANTARCTICA = "ATA";
 export const ONE_OFFS: OneOffDef[] = [
-  { id: "border", icon: "border", test: (r) => r.regions.length >= 3 },
-  { id: "island", icon: "island", test: (_r, _d, t) => t.islands.size >= 5 },
-  { id: "hemis", icon: "hemis", test: (_r, day) => day.some((x) => x.lat > 0) && day.some((x) => x.lat < 0) },
+  { id: "border", icon: "border", test: (r) => r.radiusKm <= BORDER_MAX_KM && r.regions.length >= BORDER_REGIONS },
+  { id: "island", icon: "island", test: (_r, _d, t) => t.islands.size >= ISLANDS },
+  { id: "hemis", icon: "hemis", test: (_r, _d, t) => t.bothSidesDays >= BOTH_SIDES_DAYS },
 ];
 /**
  * Shelved for now (owner, 2026-12-05): not in the game, and their coins aren't drawn yet. To bring one
@@ -117,7 +128,7 @@ export interface Trophies {
  */
 export function computeTrophies(rings: RingFacts[]): Trophies {
   const sorted = [...rings].sort((a, b) => a.day - b.day || a.stage - b.stage);
-  const t: Tally = { rings: 0, regions: new Set(), islands: new Set(), area: 0, bullseyes: 0, streak: 0, bestStreak: 0, perfectDays: 0 };
+  const t: Tally = { rings: 0, regions: new Set(), islands: new Set(), area: 0, bullseyes: 0, streak: 0, bestStreak: 0, perfectDays: 0, bothSidesDays: 0 };
   const tracks: TrackState[] = TRACKS.map((def) => ({ def, value: 0, tier: -1, earned: [null, null, null, null] }));
   const oneOffs: OneOffState[] = ONE_OFFS.map((def) => ({ def, earned: null }));
   const check = (day: number) => {
@@ -135,6 +146,7 @@ export function computeTrophies(rings: RingFacts[]): Trophies {
     const day = sorted[i].day;
     const today: RingFacts[] = [];
     while (i < sorted.length && sorted[i].day === day) today.push(sorted[i++]);
+    if (today.some((x) => x.lat > 0) && today.some((x) => x.lat < 0)) t.bothSidesDays++;
     for (const r of today) {
       t.rings++;
       for (const v of r.regions) {

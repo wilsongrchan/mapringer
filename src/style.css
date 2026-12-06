@@ -4638,15 +4638,23 @@ body.comparing :is(footer.bottom, .lock-wrap, .ring-overlay, .crosshair, .zoom-h
   padding: 4px 4px 7px;
   border: none;
   border-radius: 12px;
-  background: var(--border);
+  background: none; /* (bare: the card only shows while it's pressed, or under the mouse) */
   color: inherit;
   font: inherit;
   text-align: center;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
 }
 
-.trophy-card:hover {
-  background: color-mix(in srgb, var(--fg) 12%, transparent);
+.trophy-card:active {
+  background: var(--border);
+}
+
+@media (hover: hover) {
+  .trophy-card:hover {
+    background: var(--border);
+  }
 }
 
 .trophy-img {
@@ -4990,10 +4998,6 @@ dialog.stats.trophy-open .dialog-x {
   padding: 0;
 }
 
-.trophy-page.is-full .trophy-full-btn {
-  right: 12px;
-}
-
 /* the words, over the bottom of the scene */
 .trophy-info {
   position: absolute;
@@ -5002,15 +5006,14 @@ dialog.stats.trophy-open .dialog-x {
   right: 0;
   bottom: 0;
   padding: 120px 18px calc(26px + var(--safe-bottom, 0px));
-  /* a long, eased fade into the scene: no hard line where the words start */
+  /* a light, long, eased veil: the tapestry's colour still shows under the words (owner, 2026-12-06), no hard line where they start */
   background: linear-gradient(
     to top,
-    rgba(244, 242, 238, 0.96) 0%,
-    rgba(244, 242, 238, 0.93) 30%,
-    rgba(244, 242, 238, 0.8) 46%,
-    rgba(244, 242, 238, 0.55) 60%,
-    rgba(244, 242, 238, 0.28) 74%,
-    rgba(244, 242, 238, 0.1) 87%,
+    rgba(244, 242, 238, 0.5) 0%,
+    rgba(244, 242, 238, 0.46) 35%,
+    rgba(244, 242, 238, 0.34) 55%,
+    rgba(244, 242, 238, 0.16) 75%,
+    rgba(244, 242, 238, 0.05) 90%,
     rgba(244, 242, 238, 0) 100%
   );
   text-align: center;

@@ -610,8 +610,8 @@ describe("exploring and ring trophies", async () => {
   const { computeTrophies, nextTier, SHELVED_ONE_OFFS } = await import("../src/trophies");
   const idx = (id: string) => REGION_LIST.findIndex((r) => r.id === id) + 1;
   type G = import("../src/puzzle").Grade;
-  const fact = (day: number, stage: number, o: Partial<{ grade: G; regions: number[]; areaAfter: number; lat: number; target: number }> = {}) => ({
-    day, stage, lat: o.lat ?? 10, lng: 0, grade: o.grade ?? ("good" as G), target: o.target ?? 1e6, regions: o.regions ?? [], areaAfter: o.areaAfter ?? 0,
+  const fact = (day: number, stage: number, o: Partial<{ grade: G; regions: number[]; areaAfter: number; lat: number; target: number; radiusKm: number }> = {}) => ({
+    day, stage, lat: o.lat ?? 10, lng: 0, grade: o.grade ?? ("good" as G), target: o.target ?? 1e6, radiusKm: o.radiusKm ?? 20, regions: o.regions ?? [], areaAfter: o.areaAfter ?? 0,
   });
   const fullDay = (day: number, grade: G = "good") => [0, 1, 2].map((s) => fact(day, s, { grade }));
 
@@ -681,16 +681,25 @@ describe("exploring and ring trophies", async () => {
   });
 
   it("one-off rings", () => {
-    const islands = REGION_LIST.map((r, i) => (r.island ? i + 1 : 0)).filter(Boolean).slice(0, 5);
-    const t = computeTrophies([
-      fact(1, 0, { regions: [idx("FRA"), idx("DEU"), idx("CHE")] }), // border jumper
-      fact(2, 0, { lat: 20 }),
-      fact(2, 1, { lat: -5 }), // both sides of the equator on one day
-      fact(3, 0, { grade: "bullseye", target: 15_000 }),
-      fact(4, 0, { regions: islands }), // island hopper
-    ]);
+    const islands = REGION_LIST.map((r, i) => (r.island ? i + 1 : 0)).filter(Boolean);
+    expect(islands.length).toBeGreaterThanOrEqual(15);
+    const tri = [idx("FRA"), idx("DEU"), idx("CHE")];
+    const rings = [
+      fact(1, 2, { regions: tri, radiusKm: 750 }), // a giant ring over three countries: not a border jump
+      fact(1, 0, { regions: tri, radiusKm: 50 }), // a small one: border jumper
+      fact(2, 0, { regions: islands.slice(0, 14) }), // 14 islands: not yet
+      fact(3, 0, { regions: islands.slice(14, 15) }), // the 15th: island hopper
+    ];
+    // both sides of the equator on one day, ten days over (days 11-20; day 21 has the north only)
+    for (let d = 11; d <= 20; d++) rings.push(fact(d, 0, { lat: 20 }), fact(d, 1, { lat: -5 }));
+    rings.push(fact(21, 0, { lat: 20 }));
+    const t = computeTrophies(rings);
     const when = (id: string) => t.oneOffs.find((o) => o.def.id === id)!.earned;
-    expect([when("border"), when("hemis"), when("island")]).toEqual([1, 2, 4]);
+    expect([when("border"), when("island"), when("hemis")]).toEqual([1, 3, 20]);
+    // nine days isn't enough
+    expect(computeTrophies(rings.filter((r) => r.day !== 20)).oneOffs.find((o) => o.def.id === "hemis")!.earned).toBeNull();
+    // a big ring alone doesn't count
+    expect(computeTrophies([fact(1, 2, { regions: tri, radiusKm: 750 })]).oneOffs.find((o) => o.def.id === "border")!.earned).toBeNull();
   });
 
   it("shelved one-offs aren't awarded, but their rules still work", () => {
