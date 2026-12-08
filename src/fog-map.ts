@@ -64,7 +64,7 @@ export function fogMap(rings: Result[]): HTMLElement {
   circles = spots.map((s) => circleRing({ lng: s.lng, lat: s.lat }, s.radiusKm, STEPS));
   if (!host) build();
   else {
-    host.style.opacity = host.style.transform = ""; // (the dialog opens at the top)
+    host.style.opacity = host.style.transform = host.style.maskImage = host.style.webkitMaskImage = ""; // (the dialog opens at the top)
     (base?.getSource("fog-dots") as maplibregl.GeoJSONSource | undefined)?.setData(centres());
     requestAnimationFrame(() => {
       resize();
@@ -285,7 +285,7 @@ function home(animate: boolean) {
 function setFull(on: boolean) {
   if (!host || !base) return;
   host.classList.toggle("full", on);
-  host.style.opacity = host.style.transform = "";
+  host.style.opacity = host.style.transform = host.style.maskImage = host.style.webkitMaskImage = "";
   host.closest("dialog")?.classList.toggle("fog-full", on);
   setHandlers(on);
   requestAnimationFrame(() => {
@@ -314,6 +314,12 @@ function fadeOut(d: HTMLElement) {
   const f = Math.min(1, d.scrollTop / end);
   host!.style.opacity = String(1 - f * 0.85);
   host!.style.transform = f ? `scale(${1 - f * 0.06})` : "";
+  // (under the dialog's title bar its top fades out, rather than showing through the bar's frosting
+  // as a pale band with a hard line: owner, 2026-12-08)
+  const head = d.querySelector<HTMLElement>(".dialog-head");
+  const under = head ? head.getBoundingClientRect().bottom - host!.getBoundingClientRect().top : 0;
+  const fade = under > 0 ? `linear-gradient(to bottom, transparent ${Math.max(0, under - 18)}px, #000 ${under + 14}px)` : "";
+  host!.style.maskImage = host!.style.webkitMaskImage = fade;
 }
 
 let settleTimer = 0;
