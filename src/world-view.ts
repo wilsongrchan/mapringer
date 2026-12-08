@@ -10,6 +10,7 @@
  */
 import { REGION_LIST } from "./explore";
 import { loadRingFacts } from "./explore-data";
+import { fogMap } from "./fog-map";
 import { LANG, t, type Key } from "./i18n";
 import { formatPeople } from "./numbers";
 import { fmt, LAUNCH_DATE } from "./puzzle";
@@ -171,7 +172,7 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
   }
   const body = root.querySelector<HTMLElement>(".world-body")!;
   if (!rings.length) {
-    body.replaceChildren(el("p", "world-note", t("worldEmpty")), trophyGrid(computeTrophies([]), root));
+    body.replaceChildren(fogMap([]), el("p", "world-note", t("worldEmpty")), trophyGrid(computeTrophies([]), root));
     return;
   }
   if (!cache) body.replaceChildren(el("p", "world-note", t("worldLoading")));
@@ -197,7 +198,8 @@ export async function renderWorld(root: HTMLElement, ctx: WorldCtx): Promise<voi
   for (const k of unseenIn(trophies)) fresh.add(k);
   markSeen(trophies);
   // (at the bottom: what counts)
-  body.replaceChildren(head, trophyGrid(trophies, root), el("p", "world-note world-foot", t("worldDailyOnly")));
+  // (the explored map first: the satellite where your rings have been, on the Hard map: fog-map.ts)
+  body.replaceChildren(fogMap(rings), head, trophyGrid(trophies, root), el("p", "world-note world-foot", t("worldDailyOnly")));
   if (regionsOpen) openRegions(root, trophies);
   else if (pageFor) openPage(root, trophies, pageFor.id);
 }

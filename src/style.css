@@ -1939,7 +1939,8 @@ dialog.map-pick .small {
 }
 
 /* ---- header: stats icon, practice "back to today" pill ---- */
-#stats-btn svg {
+#stats-btn svg,
+#trophies-btn svg {
   width: 18px;
   height: 18px;
   display: block;
@@ -2533,6 +2534,12 @@ dialog.stats:focus {
 
 .ring-spinner {
   width: 34px;
+/* the trophies on their own (the header's trophy button): their name is the dialog's title, not a tab */
+dialog.stats.trophies-only .stats-tabs button {
+  box-shadow: none;
+  cursor: default;
+}
+
   height: 34px;
   border-radius: 50%;
   border: 4px solid color-mix(in srgb, var(--accent) 22%, transparent);
@@ -3711,7 +3718,7 @@ body.picking-map .tut-hint {
   padding: 10px;
 }
 
-/* (where it still has to scroll, a thin scrollbar) */
+/* (where it still has to scroll, a thin scrollbar: a soft thumb, no track, so no white strip down the glass) */
 dialog {
   scrollbar-width: thin;
 }
@@ -3726,6 +3733,7 @@ dialog {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 20px;
+  scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
     align-items: start;
   }
 
@@ -4705,17 +4713,16 @@ dialog.stats .trophies h3 {
 }
 
 /* and the stats dialog's Trophies tab, until it's opened (a returning player's trophies, or the day's new ones) */
-.stats-tabs button.beckon:not([aria-selected="true"]) {
-  border-radius: 6px;
-  color: var(--fg);
-  background: rgba(228, 87, 46, 0.22);
+/* (the header's trophy button glows the same, until the trophies are opened) */
+.topbar #trophies-btn.beckon {
+  background: rgba(228, 87, 46, 0.55);
   box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
   animation: tut-glow 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .trophy-line.beckon,
-  .stats-tabs button.beckon {
+  .topbar #trophies-btn.beckon {
     animation: none;
   }
 }
@@ -5069,7 +5076,7 @@ button.trophy-step {
   box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35);
 }
 
-#stats-btn.has-dot .new-dot {
+#trophies-btn.has-dot .new-dot {
   display: block;
 }
 
@@ -5292,6 +5299,126 @@ dialog.card::backdrop {
   inset: -4px;
 }
 
+
+/* ---- the explored map: the top of Trophies, the Hard map with the satellite where your rings have been,
+   the landing's artwork behind (fog-map.ts) ---- */
+.fog-map {
+  --fog-h: 210px;
+  position: relative;
+  height: var(--fog-h);
+  margin: 0 0 14px;
+  transform-origin: 50% 100%; /* (it sinks a little as it scrolls away: fog-map.ts fadeOut) */
+  border-radius: 14px;
+  overflow: hidden;
+  background: #262a9b; /* (the artwork's indigo, under it) */
+}
+
+.fog-map-art,
+.fog-map-globe,
+.fog-map-mix,
+.fog-map-open {
+  position: absolute;
+  inset: 0;
+}
+
+/* (a fixed height: full, the box is the window's) */
+.fog-map-art,
+.fog-map-globe,
+.fog-map-mix {
+  bottom: auto;
+  height: var(--fog-h);
+}
+
+.fog-map-mix {
+  width: 100%;
+  pointer-events: none;
+}
+
+
+.fog-map-art {
+  background-repeat: no-repeat;
+}
+
+/* (the satellite map is never seen itself: it's painted through the rings' circles onto the canvas over it) */
+.fog-map-sat {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fog-map-open {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.fog-map-hint {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: calc(12px * var(--ts));
+  font-weight: 600;
+}
+
+.fog-map-close {
+  display: none;
+}
+
+/* open big: over the whole window, drag and zoom */
+.fog-map.full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  --fog-h: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+}
+
+.fog-map.full .fog-map-open {
+  display: none;
+}
+
+.fog-map.full .fog-map-close {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: calc(14px + var(--safe-top));
+  right: 14px;
+  z-index: 2;
+}
+
+/* (the dialog's glass makes it the box a fixed child fills: so the dialog itself fills the window, and steps out of its glass) */
+dialog.stats.fog-full {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  inset: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+dialog.stats.fog-full .fog-map.full {
+  position: absolute;
+}
+
+/* (a bare ✕, white with a soft shadow so it shows over the art and the map alike) */
+.fog-map.full .fog-map-close {
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: #fff;
+  font-size: calc(22px * var(--ts));
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.35);
+}
 /* glass that a dialog covers steps aside until it closes (glass.ts) */
 .glass-covered {
   opacity: 0 !important;

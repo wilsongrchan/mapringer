@@ -175,10 +175,13 @@
       <div class="top-actions">
         <!-- practice mode only: back to the day's real rings -->
         <button class="pill-btn" id="today-btn" data-i18n-label="backTodayLabel" hidden><span class="pill-wide" data-i18n="backToday">← Today's rings</span><span class="pill-narrow" data-i18n="backTodayShort">← Today</span></button>
-        <button class="icon-btn lang-btn" id="lang-btn" data-i18n="langButton" data-i18n-label="langButtonLabel">中</button>
+        <!-- trophies (and, later, the explored map) on their own: the stats dialog with only that pane (main.ts openTrophies) -->
+        <button class="icon-btn" id="trophies-btn" data-i18n-label="trophiesLabel" aria-label="Trophies">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5h8v4.5a4 4 0 0 1-8 0zM6 5H3.5v1.2A2.8 2.8 0 0 0 6.3 9M14 5h2.5v1.2A2.8 2.8 0 0 1 13.7 9M10 12v3M6.5 16.5h7" /></svg>
+          <span class="new-dot" aria-hidden="true"></span>
+        </button>
         <button class="icon-btn" id="stats-btn" data-i18n-label="statsLabel" aria-label="Stats">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16V10M10 16V4M16 16V8" /></svg>
-          <span class="new-dot" aria-hidden="true"></span>
         </button>
         <button class="icon-btn" id="help-btn" data-i18n-label="helpLabel" aria-label="How to play">?</button>
         <button class="icon-btn" id="settings-btn" data-i18n-label="settingsLabel" aria-label="Settings">
@@ -405,6 +408,12 @@
         <button class="dialog-x" id="settings-close" data-i18n-label="closeLabel" aria-label="Close">✕</button>
       </div>
       <p class="settings-label" id="theme-label" data-i18n="theme">Theme</p>
+      <!-- each language in its own words; picking the other one reloads, keeping your place (main.ts) -->
+      <p class="settings-label" id="lang-label" data-i18n="language">Language</p>
+      <div class="seg" role="radiogroup" aria-labelledby="lang-label">
+        <button role="radio" data-lang-pick="en" lang="en">English</button>
+        <button role="radio" data-lang-pick="zh" lang="zh-Hant">中文</button>
+      </div>
       <div class="seg" role="radiogroup" aria-labelledby="theme-label">
         <button role="radio" data-theme-pick="light" data-i18n="themeLight">Light</button>
         <button role="radio" data-theme-pick="dark" data-i18n="themeDark">Dark</button>

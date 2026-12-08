@@ -42,8 +42,6 @@ type Entry = string | ((v: Vars) => string);
 const en = {
   appName: "MapRinger",
   description: "A daily map game: drop the ring anywhere on Earth to fit the target population inside it.",
-  langButton: "中",
-  langButtonLabel: "切換到中文",
   helpLabel: "How to play",
 
   todaysRing: "Today's ring",
@@ -163,6 +161,8 @@ const en = {
   statsLabel: "Stats",
   statsTitle: "Stats",
   // friends (the Friends tab of the stats dialog; the shared Game Rabbit friend list)
+  trophiesLabel: "Trophies",
+  fogMapOpen: "Your explored map ⤢",
   friendsTab: "Friends",
   friendsLoading: "Loading friends…",
   friendsSignIn: "Sign in to add friends and see their stats. Once you've played today's three rings, you can see where they put theirs.",
@@ -311,6 +311,7 @@ const en = {
   themeDark: "Dark",
   themeAuto: "Auto",
   units: "Units",
+  language: "Language",
   unitsMetric: "Metric (km)",
   unitsImperial: "Imperial (mi)",
   tsSmall: "Small",
@@ -420,8 +421,6 @@ export type Key = keyof typeof en;
 const zh: Record<Key, Entry> = {
   appName: "圈地家",
   description: "每日地圖遊戲：把圈圈放在地球上任何地方，圈住剛好目標數量的人口。",
-  langButton: "EN",
-  langButtonLabel: "Switch to English",
   helpLabel: "玩法",
 
   todaysRing: "今日之圈",
@@ -544,6 +543,8 @@ const zh: Record<Key, Entry> = {
   boardHead: (v) => `#${v.n} · ${v.count} 位玩家已完成`,
   boardYou: "（你）",
   boardNoFriends: "加好友，比一比今日的分數。",
+  trophiesLabel: "獎圈",
+  fogMapOpen: "你探索過的地圖 ⤢",
   boardAddFriends: "加好友",
   boardNoNickname: "你還未設暱稱，別人不知道這是你。",
   boardSetNickname: "設定暱稱",
@@ -690,6 +691,7 @@ const zh: Record<Key, Entry> = {
   tutorialTag: "教學",
   tutSkipAll: "略過教學",
   tutSkipQ: "略過教學？",
+  language: "語言",
   tutSkipSub: "你隨時可以在「玩法」重看教學。",
   tutKeepGoing: "繼續教學",
   tutSkipYes: "略過",

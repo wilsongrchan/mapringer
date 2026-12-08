@@ -209,8 +209,18 @@ let styleRequest = 0; // a newer switch wins over a slower, older one
  */
 async function swapStyle(map: maplibregl.Map, url: string, transform: (s: StyleSpec) => StyleSpec, lang: Lang, game: GameLayers, diff = true): Promise<void> {
   const req = ++styleRequest;
-  const base = structuredClone(await baseStyle(url));
+  const style = await buildStyle(url, transform, lang, game);
   if (req !== styleRequest) return;
+  map.setStyle(style, { diff });
+}
+
+/** The Hard map's style with these layers of ours, for a map of its own (the explored map, fog-map.ts). */
+export function hardStyle(lang: Lang, game: GameLayers): Promise<StyleSpec> {
+  return buildStyle(`${OFM}/positron`, blank, lang, game);
+}
+
+async function buildStyle(url: string, transform: (s: StyleSpec) => StyleSpec, lang: Lang, game: GameLayers): Promise<StyleSpec> {
+  const base = structuredClone(await baseStyle(url));
   const localise = lang === "zh" ? chineseLabels : (s: StyleSpec) => s;
   const style = globe(underlay(localise(transform(base))));
   const own = game();
@@ -223,7 +233,7 @@ async function swapStyle(map: maplibregl.Map, url: string, transform: (s: StyleS
   );
   if (at < 0) at = style.layers.length;
   style.layers = [...style.layers.slice(0, at), ...relief, ...style.layers.slice(at), ...own.layers.filter((l) => l.type !== "hillshade")];
-  map.setStyle(style, { diff });
+  return style;
 }
 
 /**

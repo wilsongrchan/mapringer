@@ -42,6 +42,7 @@ import { renderBoard, type BoardCtx } from "./board-view";
 import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, unseenTrophyCount, type NewTrophy } from "./world-view";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { startGlass } from "./glass";
+import { closeFogMap } from "./fog-map";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -2322,12 +2323,17 @@ function currentStats() {
   return computeStats(loadAllDays(), todaysNumber());
 }
 const statsDialog = $<HTMLDialogElement>("stats-dialog");
-/** The stats dialog, on your stats, My World, or (accounts on) the Friends or Leaderboard tab. */
+/** The stats dialog, on your stats or (accounts on) the Friends or Leaderboard tab; or, from the header's
+ * trophy button, the trophies on their own (no tabs: their name is the title). */
 type StatsTab = "stats" | "world" | "friends" | "board";
 function openStats(tab: StatsTab = "stats", fresh = true) {
   renderStats($("stats-body"), currentStats());
-  $("tab-friends").hidden = !friendsPossible();
-  $("tab-board").hidden = !friendsPossible();
+  const solo = tab === "world";
+  statsDialog.classList.toggle("trophies-only", solo);
+  $("tab-world").hidden = !solo;
+  $("tab-stats").hidden = solo;
+  $("tab-friends").hidden = solo || !friendsPossible();
+  $("tab-board").hidden = solo || !friendsPossible();
   showStatsTab(tab, fresh);
   if (!statsDialog.open) {
     statsDialog.showModal();
@@ -2347,15 +2353,14 @@ function showStatsTab(want: StatsTab, fresh = false) {
   if (tab === "world") void renderWorld($("world-pane"), worldCtx).then(refreshTrophyDots);
 }
 const worldCtx = { rings: () => loadAllDays().flatMap((d) => d.rings.filter((r): r is Result => !!r)) };
-/** A dot on the stats button and the My World tab while a trophy you've earned is still unseen (world-view.ts). */
+/** A dot on the trophy button while a trophy you've earned is still unseen (world-view.ts). */
 function refreshTrophyDots() {
   hasUnseenTrophies(worldCtx.rings())
     .then((on) => {
-      $("stats-btn").classList.toggle("has-dot", on);
-      $("tab-world").classList.toggle("has-dot", on);
+      $("trophies-btn").classList.toggle("has-dot", on);
       // the day's "new trophy" line glows like the tutorial's lit-up words until the trophies are seen
       $("trophy-line").classList.toggle("beckon", on);
-      $("tab-world").classList.toggle("beckon", on); // the tab's name glows too, until My World opens
+      $("trophies-btn").classList.toggle("beckon", on); // the trophy button glows too, until they're opened
       if (!on && !newTrophies.length) $("trophy-line").hidden = true; // (the "you've earned" line, once seen)
     })
     .catch(() => {}); // (the region data didn't load: no dot this time)
@@ -2363,7 +2368,6 @@ function refreshTrophyDots() {
 // (once the game's up: working trophies out reads the region data, which shouldn't hold up the map)
 landingDone.then(() => setTimeout(refreshTrophyDots, 1500));
 $("tab-stats").addEventListener("click", () => showStatsTab("stats"));
-$("tab-world").addEventListener("click", () => showStatsTab("world"));
 $("tab-friends").addEventListener("click", () => showStatsTab("friends", true));
 $("tab-board").addEventListener("click", () => showStatsTab("board"));
 $("stats-btn").addEventListener("click", () => openStats());
@@ -2379,6 +2383,12 @@ function showNewTrophies(day: number | null) {
   newTrophiesFor = day;
   newTrophies = [];
   line.hidden = true;
+$("trophies-btn").addEventListener("click", () => openStats("world"));
+// (the explored map open big: Escape closes it, not the dialog; closing the dialog closes it too)
+statsDialog.addEventListener("cancel", (e) => {
+  if (closeFogMap()) e.preventDefault();
+});
+statsDialog.addEventListener("close", () => closeFogMap());
   trophiesNewOn(worldCtx.rings(), day)
     .then(async (list) => {
       if (newTrophiesFor !== day) return;
@@ -2869,10 +2879,15 @@ function stashPlace() {
     /* storage unavailable: the switch still works, from a fresh start */
   }
 }
-$("lang-btn").addEventListener("click", () => {
-  stashPlace();
-  switchLanguage();
-});
+// (Settings: English / 中文)
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-lang-pick]")) {
+  b.setAttribute("aria-checked", String(b.dataset.langPick === LANG));
+  b.addEventListener("click", () => {
+    if (b.dataset.langPick === LANG) return;
+    stashPlace();
+    switchLanguage();
+  });
+}
 $("help-close").addEventListener("click", () => helpDialog.close());
 try {
   // a first visit plays the tutorial ring instead (marked seen once it's over: markTutorialSeen)
