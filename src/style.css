@@ -5317,10 +5317,8 @@ dialog.card::backdrop {
 .fog-map {
   --fog-h: 210px;
   position: relative;
-  scroll-snap-align: start; /* (scrolled a little, the list settles back to it or on past it: fog-map.ts) */
   height: var(--fog-h);
   margin: 0 0 14px;
-  transform-origin: 50% 100%; /* (it sinks a little as it scrolls away: fog-map.ts fadeOut) */
   border-radius: 14px;
   overflow: hidden;
   background: #262a9b; /* (the artwork's indigo, under it) */
@@ -5334,22 +5332,18 @@ dialog.card::backdrop {
   inset: 0;
 }
 
-/* the trophies settle at the map or just past it, with the scroll's own momentum (owner: a glide
-   started after the scroll stopped wasn't smooth) */
-dialog.stats.trophies-only {
-  scroll-snap-type: y proximity;
-}
-
-dialog.stats.trophies-only .world-headline {
-  scroll-snap-align: start;
-}
-
-/* (a fixed height: full, the box is the window's) */
+/* (a fixed height, kept to the bottom: sliding shut (fog-map.ts), the map goes up under the title bar
+   with the list; full, the box is the window's) */
 .fog-map-art,
 .fog-map-globe,
 .fog-map-mix {
-  bottom: auto;
+  top: auto;
   height: var(--fog-h);
+}
+
+/* shut, nothing of it to tap */
+.fog-map.shut {
+  pointer-events: none;
 }
 
 .fog-map-mix {

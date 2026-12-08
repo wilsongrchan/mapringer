@@ -62,7 +62,8 @@ export function fogMap(rings: Result[]): HTMLElement {
   circles = spots.map((s) => circleRing({ lng: s.lng, lat: s.lat }, s.radiusKm, STEPS));
   if (!host) build();
   else {
-    host.style.opacity = host.style.transform = host.style.maskImage = host.style.webkitMaskImage = ""; // (the dialog opens at the top)
+    host.style.maskImage = host.style.webkitMaskImage = "";
+    shutTo(false, false); // (the dialog opens at the top, the map open)
     (base?.getSource("fog-dots") as maplibregl.GeoJSONSource | undefined)?.setData(centres());
     requestAnimationFrame(() => {
       resize();
@@ -225,10 +226,6 @@ function resize() {
   base?.resize();
   sat?.resize();
   follow();
-  // (where the list snaps: the map's own place below the title bar, so snapping to it is scrolled right
-  // up, and to the trophies' headline just past it. Its layout position: no scroll or animation in it)
-  const d = scroller();
-  if (d && host?.offsetParent === d) d.style.scrollPaddingTop = `${host.offsetTop}px`;
 }
 
 /** The satellite map to where the Hard map is, in the same frame; then its circles, and the art. */
@@ -318,7 +315,7 @@ function circlesOnScreen(): { path: Path2D; r: number }[] {
 function placeArt() {
   if (!host) return;
   const art = host.querySelector<HTMLElement>(".fog-map-art")!;
-  const w = host.clientWidth, h = host.clientHeight;
+  const w = art.clientWidth, h = art.clientHeight; // (the art's box: the map's own can be part shut)
   if (!w || !h) return;
   const a = w / h >= 0.905 ? ART.landscape : ART.portrait;
   const s = Math.max(w / 2 / a.gx, w / 2 / (a.w - a.gx), h / 2 / a.gy, h / 2 / (a.h - a.gy)) * ART_ZOOM;
@@ -345,8 +342,9 @@ function home(animate: boolean) {
 
 function setFull(on: boolean) {
   if (!host || !base) return;
+  if (on) shutTo(false, false);
   host.classList.toggle("full", on);
-  host.style.opacity = host.style.transform = host.style.maskImage = host.style.webkitMaskImage = "";
+  host.style.maskImage = host.style.webkitMaskImage = "";
   host.closest("dialog")?.classList.toggle("fog-full", on);
   setHandlers(on);
   requestAnimationFrame(() => {
@@ -356,40 +354,159 @@ function setFull(on: boolean) {
   });
 }
 
-// ---- scrolling the trophies: the map scrolls away, fading and sinking a little as it goes; let go
-// part way, the list settles at it or just past it (scroll snapping, style.css: the browser's own,
-// so it moves with the scroll's momentum; a glide started after the scroll stopped wasn't smooth) ----
+// ---- scrolling the trophies: the map slides shut like the results panel (main.ts sheet): pushed up
+// from the top of the list, its height follows the finger (and the list on past it); let go, it eases
+// open or shut, a flick or how far it went deciding. Pulled down at the top of the list, it slides open
+// again. A trackpad or wheel: one gesture, one move. (Owner, 2026-12-08: scrolling it away and
+// snapping, the browser's or a glide of our own, wasn't smooth.) ----
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const MS = 320;
+const GAP = 14; // (the space under it, which shuts with it)
+let shut = false;
+let settle = 0;
+
 function scroller(): HTMLElement | null {
   return host?.closest<HTMLElement>("dialog") ?? null;
 }
+const openH = () => parseFloat(getComputedStyle(host!).getPropertyValue("--fog-h")) || 210;
 
-/** How far the list scrolls for the map to be just gone under the dialog's title bar. */
-function pastMap(d: HTMLElement): number {
-  const head = d.querySelector<HTMLElement>(".dialog-head");
-  const under = head ? head.getBoundingClientRect().bottom : d.getBoundingClientRect().top;
-  return Math.max(0, d.scrollTop + host!.getBoundingClientRect().bottom + 14 - under);
+/** How open the map is, in px of its height (0 shut … openH), without animating. */
+function paintOpen(h: number) {
+  const H = openH();
+  const p = Math.max(0, Math.min(1, h / H));
+  host!.style.height = `${Math.max(0, h)}px`;
+  host!.style.marginBottom = `${GAP * p}px`;
+  host!.style.opacity = String(Math.min(1, p * 1.6));
 }
 
-/** The map fades and sinks a little as it scrolls away. */
-function fadeOut(d: HTMLElement) {
-  const end = pastMap(d) || 1;
-  const f = Math.min(1, d.scrollTop / end);
-  host!.style.opacity = String(1 - f * 0.85);
-  host!.style.transform = f ? `scale(${1 - f * 0.06})` : "";
-  // (under the dialog's title bar its top fades out, rather than showing through the bar's frosting
-  // as a pale band with a hard line: owner, 2026-12-08)
-  const head = d.querySelector<HTMLElement>(".dialog-head");
-  const under = head ? head.getBoundingClientRect().bottom - host!.getBoundingClientRect().top : 0;
-  const fade = under > 0 ? `linear-gradient(to bottom, transparent ${Math.max(0, under - 18)}px, #000 ${under + 14}px)` : "";
-  host!.style.maskImage = host!.style.webkitMaskImage = fade;
+/** Slide open or shut, from wherever it is now. */
+function shutTo(to: boolean, animate = true) {
+  if (!host) return;
+  clearTimeout(settle);
+  shut = to;
+  host.classList.toggle("shut", to);
+  const done = () => {
+    host!.style.transition = "";
+    if (!shut) host!.style.height = host!.style.marginBottom = host!.style.opacity = "";
+  };
+  if (!animate) {
+    host.style.transition = "";
+    if (to) paintOpen(0);
+    done();
+    return;
+  }
+  paintOpen(host.offsetHeight); // (from where it is)
+  void host.offsetHeight;
+  host.style.transition = `height ${MS}ms ${EASE}, margin-bottom ${MS}ms ${EASE}, opacity ${MS}ms ${EASE}`;
+  paintOpen(to ? 0 : openH());
+  settle = window.setTimeout(done, MS + 20);
 }
 
+/** The map's in play: in the open dialog, small, showing. */
+function live(target: EventTarget | null): HTMLElement | null {
+  const d = scroller();
+  if (!d || !host || host.classList.contains("full") || !host.offsetParent || !(target instanceof Node) || !d.contains(target)) return null;
+  return d;
+}
+
+type Drag = { id: number; x: number; y: number; h: number; top: number; lastY: number; lastT: number; v: number; on: boolean | null };
+let drag: Drag | null = null;
+
+document.addEventListener(
+  "touchstart",
+  (e) => {
+    const d = live(e.target);
+    if (!d || e.touches.length !== 1) return void (drag = null);
+    const t = e.touches[0];
+    drag = { id: t.identifier, x: t.clientX, y: t.clientY, h: 0, top: d.scrollTop, lastY: t.clientY, lastT: e.timeStamp, v: 0, on: null };
+  },
+  { capture: true, passive: true },
+);
+
+document.addEventListener(
+  "touchmove",
+  (e) => {
+    const d = live(e.target);
+    if (!drag || !d) return;
+    const t = [...e.touches].find((x) => x.identifier === drag!.id);
+    if (!t) return;
+    const dy = t.clientY - drag.y;
+    if (drag.on === null) {
+      if (!dy || Math.abs(dy) < Math.abs(t.clientX - drag.x)) return void (Math.abs(t.clientX - drag.x) > 4 && (drag.on = false));
+      // at the top of the list: up shuts an open map, down opens a shut one
+      drag.on = d.scrollTop <= 0 && (shut ? dy > 0 : dy < 0);
+      if (!drag.on) return;
+      clearTimeout(settle);
+      host!.style.transition = "";
+      drag.h = host!.offsetHeight;
+      drag.y = t.clientY; // (follow from here)
+      drag.top = 0;
+    }
+    if (!drag.on) return;
+    e.preventDefault(); // (we move it, not the browser)
+    const dt = Math.max(1, e.timeStamp - drag.lastT);
+    drag.v = 0.7 * ((t.clientY - drag.lastY) / dt) + 0.3 * drag.v; // px/ms, + is down
+    drag.lastY = t.clientY;
+    drag.lastT = e.timeStamp;
+    const H = openH();
+    let h = drag.h + (t.clientY - drag.y);
+    if (h > H) h = H + (h - H) * 0.25; // (a little give past open)
+    paintOpen(Math.max(0, h));
+    // pushed on past shut, the list scrolls on with the finger
+    d.scrollTop = h < 0 ? -h : 0;
+  },
+  { capture: true, passive: false },
+);
+
+const release = () => {
+  const g = drag;
+  drag = null;
+  if (!g?.on || !host) return;
+  const FLICK = 0.4; // px/ms
+  const p = host.offsetHeight / openH();
+  const to = g.v < -FLICK ? true : g.v > FLICK ? false : shut ? p < 0.25 : p < 0.75;
+  shutTo(to);
+  // a flick up on past it carries the list on a little
+  const d = scroller();
+  if (to && d && g.v < -FLICK && d.scrollTop > 0) d.scrollBy({ top: Math.min(400, -g.v * 220), behavior: "smooth" });
+};
+document.addEventListener("touchend", release, { capture: true, passive: true });
+document.addEventListener("touchcancel", release, { capture: true, passive: true });
+
+let wheelSum = 0;
+let wheelUsed = false;
+let wheelQuiet = 0;
+document.addEventListener(
+  "wheel",
+  (e) => {
+    const d = live(e.target);
+    if (!d || e.ctrlKey || d.scrollTop > 0) return;
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    if (shut ? dy >= 0 : dy <= 0) return; // (the list's own scroll)
+    e.preventDefault();
+    clearTimeout(wheelQuiet);
+    wheelQuiet = window.setTimeout(() => ((wheelSum = 0), (wheelUsed = false)), 220);
+    if (wheelUsed) return;
+    wheelSum += dy;
+    if (wheelSum > 30 && !shut) shutTo(true);
+    else if (wheelSum < -30 && shut) shutTo(false);
+    else return;
+    wheelUsed = true;
+  },
+  { capture: true, passive: false },
+);
+
+// (scrolled with the map still open (the keyboard, a scrollbar), its top fades under the dialog's
+// title bar rather than showing through the bar as a pale band with a hard line: owner, 2026-12-08)
 document.addEventListener(
   "scroll",
   (e) => {
     const d = scroller();
     if (!d || e.target !== d || host!.classList.contains("full")) return;
-    fadeOut(d);
+    const head = d.querySelector<HTMLElement>(".dialog-head");
+    const under = head ? head.getBoundingClientRect().bottom - host!.getBoundingClientRect().top : 0;
+    const fade = under > 0 ? `linear-gradient(to bottom, transparent ${Math.max(0, under - 18)}px, #000 ${under + 14}px)` : "";
+    host!.style.maskImage = host!.style.webkitMaskImage = fade;
   },
   { capture: true, passive: true },
 );
