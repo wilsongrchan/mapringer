@@ -5,6 +5,7 @@
   --card: rgba(255, 255, 255, 0.94);
   --border: rgba(0, 0, 0, 0.08);
   --accent: #e4572e;
+  --accent-ink: var(--accent); /* orange words (lighter on the dark glass) */
   --accent-fg: #ffffff;
   --good: #2a9d8f;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
@@ -281,7 +282,7 @@ button:disabled {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ---- top: one header bar (logo left, settings right), under the notch ---- */
@@ -395,7 +396,7 @@ a {
 }
 
 .challenge-line strong {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* ---- centre marker ---- */
@@ -769,7 +770,7 @@ dialog ol {
 
 .difficulty button[aria-pressed="true"] {
   background: var(--card);
-  color: var(--accent);
+  color: var(--accent-ink);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
@@ -792,7 +793,7 @@ dialog ol {
 
 .points strong,
 .acc.final {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* the points as big as the emoji beside them */
@@ -1923,7 +1924,7 @@ dialog.map-pick .small {
   padding: 1px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: calc(11.5px * var(--ts));
   font-style: normal;
   font-weight: 600;
@@ -2175,7 +2176,7 @@ dialog.stats .small {
   padding: 0;
   border: none;
   background: none;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: calc(13px * var(--ts));
   font-weight: 600;
   text-decoration: underline;
@@ -2246,7 +2247,7 @@ dialog.stats .small {
 
 .signin-error {
   margin: 10px 0 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: calc(13px * var(--ts));
 }
 
@@ -2683,7 +2684,7 @@ button.friend-open {
 }
 
 button.friend-open:hover .friend-name {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 button.friend-open .chev {
@@ -3023,7 +3024,7 @@ dialog.stats .friend-title {
 .text-sizes button[aria-checked="true"] {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 @media (hover: hover) {
@@ -3675,7 +3676,7 @@ body.picking-map .tut-hint {
 .seg button[aria-checked="true"] {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 @media (hover: hover) {
@@ -4686,7 +4687,7 @@ dialog.stats .trophies h3 {
 
 /* the day's card: new trophies (in the accent colour, a little bolder than the streak line) */
 .trophy-line {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -4729,7 +4730,7 @@ dialog.stats .trophies h3 {
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-size: calc(15px * var(--ts));
   font-weight: 700;
@@ -5104,7 +5105,7 @@ button.trophy-step {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --glass-fill: rgba(30, 32, 38, 0.56);
+    --glass-fill: rgba(30, 32, 38, 0.8);
     --glass-rim: rgba(255, 255, 255, 0.13);
     --glass-sheen: rgba(255, 255, 255, 0.05);
     --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -5112,7 +5113,7 @@ button.trophy-step {
 }
 
 :root[data-theme="dark"] {
-  --glass-fill: rgba(30, 32, 38, 0.56);
+  --glass-fill: rgba(30, 32, 38, 0.8);
   --glass-rim: rgba(255, 255, 255, 0.13);
   --glass-sheen: rgba(255, 255, 255, 0.05);
   --glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -5188,19 +5189,25 @@ dialog.card.scrolled .dialog-head {
     linear-gradient(var(--glass-fill) calc(100% - 14px), transparent);
 }
 
-/* on the clearer glass, grey words need to be a little darker (light mode) */
+/* on the clearer glass, grey words need to be a little darker (light mode); on the dark glass,
+   grey words a little lighter and one brighter orange (words and buttons alike), so they still
+   read over a bright map */
 :is(.challenge.card, .result.card, dialog.card) {
   --muted: #434955;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) :is(.challenge.card, .result.card, dialog.card) {
-    --muted: #a3aab6;
+    --muted: #c3c9d3;
+    --accent: #f0693f;
+    --accent-ink: #f0693f;
   }
 }
 
 :root[data-theme="dark"] :is(.challenge.card, .result.card, dialog.card) {
-  --muted: #a3aab6;
+  --muted: #c3c9d3;
+  --accent: #f0693f;
+  --accent-ink: #f0693f;
 }
 
 /* a dialog's backdrop: lighter, so the frosted glass still has the map to frost */
