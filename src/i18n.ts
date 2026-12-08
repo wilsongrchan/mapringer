@@ -161,10 +161,10 @@ const en = {
 
   // stats (saved on this device) and practice
   statsLabel: "Stats",
-  statsTitle: "Stats",
-  // friends (the Friends tab of the stats dialog; the shared Game Rabbit friend list)
   trophiesLabel: "Trophies",
   fogMapOpen: "Your explored map ⤢",
+  statsTitle: "Stats",
+  // friends (the Friends tab of the stats dialog; the shared Game Rabbit friend list)
   friendsTab: "Friends",
   friendsLoading: "Loading friends…",
   friendsSignIn: "Sign in to add friends and see their stats. Once you've played today's three rings, you can see where they put theirs.",
@@ -311,12 +311,12 @@ const en = {
   unitMi: "mi",
   unitM: "m",
   unitFt: "ft",
+  language: "Language",
   theme: "Theme",
   themeLight: "Light",
   themeDark: "Dark",
   themeAuto: "Auto",
   units: "Units",
-  language: "Language",
   unitsMetric: "Metric (km)",
   unitsImperial: "Imperial (mi)",
   tsSmall: "Small",
@@ -543,6 +543,8 @@ const zh: Record<Key, Entry> = {
   shareTitle: (v) => `圈地家 #${v.n}`,
 
   statsLabel: "統計",
+  trophiesLabel: "獎圈",
+  fogMapOpen: "你探索過的地圖 ⤢",
   statsTitle: "成績",
   // 好友（戰績視窗的「好友」分頁；Game Rabbit 共用的好友名單）
   boardTab: "排行榜",
@@ -555,8 +557,6 @@ const zh: Record<Key, Entry> = {
   boardHead: (v) => `#${v.n} · ${v.count} 位玩家已完成`,
   boardYou: "（你）",
   boardNoFriends: "加好友，比一比今日的分數。",
-  trophiesLabel: "獎圈",
-  fogMapOpen: "你探索過的地圖 ⤢",
   boardAddFriends: "加好友",
   boardNoNickname: "你還未設暱稱，別人不知道這是你。",
   boardSetNickname: "設定暱稱",
@@ -691,6 +691,7 @@ const zh: Record<Key, Entry> = {
   unitMi: "英里",
   unitM: "米",
   unitFt: "呎",
+  language: "語言",
   theme: "外觀",
   themeLight: "淺色",
   themeDark: "深色",
@@ -706,7 +707,6 @@ const zh: Record<Key, Entry> = {
   tutorialTag: "教學",
   tutSkipAll: "略過教學",
   tutSkipQ: "略過教學？",
-  language: "語言",
   tutSkipSub: "你隨時可以在「玩法」重看教學。",
   tutKeepGoing: "繼續教學",
   tutSkipYes: "略過",

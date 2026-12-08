@@ -41,9 +41,9 @@ import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
 import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, unseenTrophyCount, type NewTrophy } from "./world-view";
 import { markTrophiesWatched, markTrophyPopupShown, trophiesWatched, trophyPopupShown } from "./trophy-popup";
-import { startGlass } from "./glass";
 import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { closeFogMap } from "./fog-map";
+import { startGlass } from "./glass";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -2363,6 +2363,7 @@ function showStatsTab(want: StatsTab, fresh = false) {
   if (tab === "friends") renderFriends($("friends-pane"), friendsCtx, fresh);
   if (tab === "board") renderBoard($("board-pane"), boardCtx);
   if (tab === "world") void renderWorld($("world-pane"), worldCtx).then(refreshTrophyDots);
+  fadeUnderHead();
 }
 const worldCtx = { rings: () => loadAllDays().flatMap((d) => d.rings.filter((r): r is Result => !!r)) };
 /** A dot on the trophy button while a trophy you've earned is still unseen (world-view.ts). */
@@ -2383,6 +2384,28 @@ $("tab-stats").addEventListener("click", () => showStatsTab("stats"));
 $("tab-friends").addEventListener("click", () => showStatsTab("friends", true));
 $("tab-board").addEventListener("click", () => showStatsTab("board"));
 $("stats-btn").addEventListener("click", () => openStats());
+$("trophies-btn").addEventListener("click", () => openStats("world"));
+// (the explored map open big: Escape closes it, not the dialog; closing the dialog closes it too)
+statsDialog.addEventListener("cancel", (e) => {
+  if (closeFogMap()) e.preventDefault();
+});
+statsDialog.addEventListener("close", () => closeFogMap());
+/**
+ * Scrolled, the words fade out as they go under the title bar (owner, 2026-12-08: the bar's own
+ * frosting showed as a pale band with an edge): the open tab's content is masked from the bar's
+ * bottom down, and the bar stays clear (style.css). Not over a trophy's page or the big map.
+ */
+function fadeUnderHead() {
+  const pane = [...statsDialog.querySelectorAll<HTMLElement>("[role=tabpanel]")].find((p) => !p.hidden);
+  for (const p of statsDialog.querySelectorAll<HTMLElement>("[role=tabpanel]")) if (p !== pane) p.style.maskImage = p.style.webkitMaskImage = "";
+  if (!pane) return;
+  const covered = statsDialog.classList.contains("trophy-open") || statsDialog.classList.contains("fog-full");
+  const under = statsDialog.querySelector(".dialog-head")!.getBoundingClientRect().bottom - pane.getBoundingClientRect().top;
+  const fade = !covered && statsDialog.scrollTop > 0 && under > -16 ? `linear-gradient(to bottom, transparent ${Math.max(0, under - 6)}px, #000 ${under + 18}px)` : "";
+  pane.style.maskImage = pane.style.webkitMaskImage = fade;
+}
+statsDialog.addEventListener("scroll", fadeUnderHead, { passive: true });
+new MutationObserver(fadeUnderHead).observe(statsDialog, { attributes: true, attributeFilter: ["class", "open"], subtree: false });
 $("streak-line").addEventListener("click", () => openStats());
 
 // ---- a finished day's new trophies: a line on the day's card, tapping it celebrates in My World ----
@@ -2395,12 +2418,6 @@ function showNewTrophies(day: number | null) {
   newTrophiesFor = day;
   newTrophies = [];
   line.hidden = true;
-$("trophies-btn").addEventListener("click", () => openStats("world"));
-// (the explored map open big: Escape closes it, not the dialog; closing the dialog closes it too)
-statsDialog.addEventListener("cancel", (e) => {
-  if (closeFogMap()) e.preventDefault();
-});
-statsDialog.addEventListener("close", () => closeFogMap());
   trophiesNewOn(worldCtx.rings(), day)
     .then(async (list) => {
       if (newTrophiesFor !== day) return;

@@ -1734,15 +1734,18 @@ dialog.confirm .dialog-actions button {
   margin: 0;
 }
 
+/* (a bare ✕, no pill behind it: owner, 2026-12-08) */
 .dialog-x {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 34px;
   height: 34px;
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: var(--border);
-  font-size: calc(15px * var(--ts));
+  background: none;
+  font-size: calc(19px * var(--ts));
   line-height: 1;
 }
 
@@ -2534,6 +2537,12 @@ dialog.stats:focus {
   box-shadow: inset 0 -2.5px var(--accent);
 }
 
+/* the trophies on their own (the header's trophy button): their name is the dialog's title, not a tab */
+dialog.stats.trophies-only .stats-tabs button {
+  box-shadow: none;
+  cursor: default;
+}
+
 /* ---- Friends (friends-view.ts) ---- */
 /* loading: an orange ring spins in the middle of the dialog */
 .friends-loading {
@@ -2546,12 +2555,6 @@ dialog.stats:focus {
 
 .ring-spinner {
   width: 34px;
-/* the trophies on their own (the header's trophy button): their name is the dialog's title, not a tab */
-dialog.stats.trophies-only .stats-tabs button {
-  box-shadow: none;
-  cursor: default;
-}
-
   height: 34px;
   border-radius: 50%;
   border: 4px solid color-mix(in srgb, var(--accent) 22%, transparent);
@@ -3733,6 +3736,7 @@ body.picking-map .tut-hint {
 /* (where it still has to scroll, a thin scrollbar: a soft thumb, no track, so no white strip down the glass) */
 dialog {
   scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
 }
 
 /* wide screens: a wider card, two columns side by side */
@@ -3745,7 +3749,6 @@ dialog {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 20px;
-  scrollbar-color: rgba(128, 128, 128, 0.45) transparent;
     align-items: start;
   }
 
@@ -4712,19 +4715,9 @@ dialog.stats .trophies h3 {
 }
 
 
-/* and the stats dialog's Trophies tab, until it's opened (a returning player's trophies, or the day's new ones) */
-/* (the header's trophy button glows the same, until the trophies are opened) */
+/* (the header's trophy button turns orange until the trophies are opened: with its dot, enough; no pulse) */
 .topbar #trophies-btn.beckon {
   background: rgba(228, 87, 46, 0.55);
-  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
-  animation: tut-glow 1.6s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .trophy-line.beckon,
-  .topbar #trophies-btn.beckon {
-    animation: none;
-  }
 }
 
 /* the next of the day's new trophies: beside the full-screen button */
@@ -5203,6 +5196,11 @@ dialog.card.scrolled .dialog-head {
     linear-gradient(var(--glass-fill) calc(100% - 14px), transparent);
 }
 
+/* (the stats dialog: no frosting on the bar, its words fade out under it instead: main.ts fadeUnderHead) */
+dialog.stats.card.scrolled .dialog-head {
+  background: transparent;
+}
+
 /* on the clearer glass, grey words need to be a little darker (light mode); on the dark glass,
    grey words a little lighter and one brighter orange (words and buttons alike), so they still
    read over a bright map */
@@ -5306,12 +5304,20 @@ dialog.card::backdrop {
   inset: -4px;
 }
 
+/* glass that a dialog covers steps aside until it closes (glass.ts) */
+.glass-covered {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity 0.18s, visibility 0s 0.18s !important;
+}
 
 /* ---- the explored map: the top of Trophies, the Hard map with the satellite where your rings have been,
    the landing's artwork behind (fog-map.ts) ---- */
 .fog-map {
   --fog-h: 210px;
   position: relative;
+  scroll-snap-align: start; /* (scrolled a little, the list settles back to it or on past it: fog-map.ts) */
   height: var(--fog-h);
   margin: 0 0 14px;
   transform-origin: 50% 100%; /* (it sinks a little as it scrolls away: fog-map.ts fadeOut) */
@@ -5326,6 +5332,16 @@ dialog.card::backdrop {
 .fog-map-open {
   position: absolute;
   inset: 0;
+}
+
+/* the trophies settle at the map or just past it, with the scroll's own momentum (owner: a glide
+   started after the scroll stopped wasn't smooth) */
+dialog.stats.trophies-only {
+  scroll-snap-type: y proximity;
+}
+
+dialog.stats.trophies-only .world-headline {
+  scroll-snap-align: start;
 }
 
 /* (a fixed height: full, the box is the window's) */
@@ -5425,14 +5441,6 @@ dialog.stats.fog-full .fog-map.full {
   color: #fff;
   font-size: calc(22px * var(--ts));
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.35);
-}
-
-/* glass that a dialog covers steps aside until it closes (glass.ts) */
-.glass-covered {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-  transition: opacity 0.18s, visibility 0s 0.18s !important;
 }
 
 /* ---- the day's new trophies, waiting on their page (world-view.ts): the ring you had leaking light, and

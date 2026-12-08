@@ -1,21 +1,20 @@
 /**
- * The explored map (the top of the Trophies dialog): where your daily rings have been, the satellite
- * imagery; everywhere else, the Hard map (land, sea and rivers only). Behind the globe, the landing's
- * artwork (owner, 2026-12-07: each ring's circle, at the top of Trophies; then "the background art like
- * the landing", the Hard map against the satellite rather than a fog, and circles drawn on the globe).
+ * The explored map (the top of the Trophies dialog): a flat world map, the satellite imagery where your
+ * daily rings have been, the Hard map (land, sea and rivers only) everywhere else (owner, 2026-12-07/08:
+ * each ring's circle; the Hard map against the satellite, not a fog; a flat map, not a globe; Equal
+ * Earth was wanted, but MapLibre only draws Mercator flat, so Mercator).
  *
  * Two MapLibre maps in step: the Hard map (it takes the drags and zooms), and the satellite, never shown
  * itself: each frame it's painted onto a canvas over the Hard map through a mask of the rings' circles,
- * blurred, so each circle's edge fades (owner: a clipped edge was too harsh). The circles are worked
- * out on the globe (each ring's true circle, its points projected the way the map projects them, the
- * far side folded onto the globe's edge), so they turn with the globe and shrink into its edge.
- * Small in the dialog (still, the whole globe, your latest ring in front); tap it to open it over the
- * whole window, where it drags and zooms.
+ * blurred, so each circle's edge fades (owner: a clipped edge was too harsh). Each circle is the ring's
+ * true circle, its points projected the way the map projects them, so it's the shape the map draws.
+ * It never zooms out past the whole world filling its box; pushed further it squeezes and springs back,
+ * like the game's globe, the landing's artwork behind. Small in the dialog (your latest ring in the
+ * middle); tap it to open it over the whole window, where it drags and zooms.
  */
 import * as maplibregl from "maplibre-gl";
-import { GLOBE, hardStyle, satelliteFirstStyle } from "./difficulty";
+import { hardStyle, satelliteFirstStyle } from "./difficulty";
 import { circleRing } from "./geo";
-import { globeRadiusPx } from "./landing-screen";
 import { LANG, t } from "./i18n";
 import { ringFor } from "./puzzle";
 import type { Result } from "./storage";
@@ -30,14 +29,15 @@ interface Spot {
   radiusKm: number;
 }
 
-/** The artboards (style.css :root): size, and where the painted globe is (radius 113 in both). */
+/** The artboards (style.css :root): size, and where the painted globe is (the art's middle, for us). */
 const ART = {
   landscape: { url: artLandscape, w: 3820, h: 2140, gx: 1910, gy: 913 },
   portrait: { url: artPortrait, w: 1159, h: 2536, gx: 579, gy: 1111 },
 };
-const ART_GLOBE_R = 113;
-/** Zoomed in, the art grows at this power of the globe's growth (as in the game: landing-screen.ts ART_DEPTH). */
-const ART_DEPTH = 0.35;
+/** How much more than just covering the box the art is drawn (1.15 was too blue; its globe matched to the globe's, too purple and grainy: owner). */
+const ART_ZOOM = 1.6;
+/** Flat: the map projection for both maps. */
+const FLAT = { type: "mercator" } as const;
 /** A circle's points. */
 const STEPS = 64;
 /** Rings smaller than this on screen are left to the Hard map's dot (no satellite to see in them). */
@@ -53,10 +53,8 @@ let satBox: HTMLElement | null = null;
 let mix: HTMLCanvasElement | null = null; // (the satellite through the circles)
 const maskCanvas = document.createElement("canvas");
 let holes: { path: Path2D; r: number }[] = [];
-let lastTop = 0;
 let spots: Spot[] = [];
 let circles: [number, number][][] = [];
-let homeR = 0; // (the globe's radius at the home view: the art's scale is measured from it)
 
 /** The explored map for these rings: one element, kept for the visit (drawn again, it's moved, not rebuilt). */
 export function fogMap(rings: Result[]): HTMLElement {
@@ -81,7 +79,7 @@ function centres(): FC {
   };
 }
 
-/** Ours on the Hard map: a dot for each ring while the globe's small. */
+/** Ours on the Hard map: a dot for each ring while the map's zoomed out. */
 const ringLayers = () => ({
   sources: {
     "fog-dots": { type: "geojson", data: centres() },
@@ -136,19 +134,82 @@ function build() {
     pitchWithRotate: false,
     reduceMotion: false,
   };
-  base = new maplibregl.Map({ ...common, container: baseBox, style: { version: 8, sources: {}, layers: [], projection: GLOBE } });
+  base = new maplibregl.Map({ ...common, container: baseBox, style: { version: 8, sources: {}, layers: [], projection: FLAT } });
   base.touchZoomRotate.disableRotation();
   setHandlers(false);
-  // (the satellite with no haze of its own: the Hard map's is round the globe already)
-  sat = new maplibregl.Map({ ...common, container: satBox, interactive: false, style: { ...satelliteFirstStyle(), sky: { "atmosphere-blend": 0 } } });
+  const { sky: _sky, ...satStyle } = satelliteFirstStyle();
+  sat = new maplibregl.Map({ ...common, container: satBox, interactive: false, style: { ...satStyle, projection: FLAT } });
   if (import.meta.env.DEV) Object.assign(window, { __fogMap: base, __fogSat: sat }); // (headless checks)
-  void hardStyle(LANG, ringLayers).then((style) => base?.setStyle(style));
+  void hardStyle(LANG, ringLayers).then(({ sky: _sky, ...style }) => base?.setStyle({ ...style, projection: FLAT }));
   base.on("move", follow);
+  squeezeAtLimit(baseBox);
   // (every time the satellite draws: its tiles coming in, or following the Hard map)
   sat.on("render", paint);
   base.once("load", () => home(false));
   // (the dialog lays it out after it's made: size both once it has a size)
   new ResizeObserver(resize).observe(host);
+}
+
+/**
+ * Zooming out past the whole world, as the game's globe does (main.ts): the map and its satellite
+ * patches squeeze a little smaller, the art behind,, harder the further you push, then spring back with a small overshoot
+ * when you let go. Wheel / trackpad pinch and two-finger pinch.
+ */
+function squeezeAtLimit(box: HTMLElement) {
+  const MAX_SQUEEZE = 0.14;
+  const SPRING = "transform 560ms cubic-bezier(0.34, 1.56, 0.64, 1)";
+  let squeeze = 0;
+  let letGo = 0;
+  const atMin = () => !!base && base.getZoom() <= base.getMinZoom() + 0.02;
+  const paint = (spring: boolean) => {
+    if (!base || !host) return;
+    for (const el of [base.getCanvas(), mix, host.querySelector<HTMLElement>(".fog-map-art")]) {
+      if (!el) continue;
+      el.style.transformOrigin = "50% 50%";
+      el.style.transition = spring ? SPRING : "none";
+      el.style.transform = squeeze ? `scale(${1 - MAX_SQUEEZE * squeeze})` : "";
+    }
+  };
+  const springBack = () => {
+    if (!squeeze) return;
+    squeeze = 0;
+    paint(true);
+  };
+  box.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.deltaY <= 0 || !atMin() || !host?.classList.contains("full")) return;
+      const x = (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) / (e.ctrlKey ? 120 : 700);
+      squeeze += (1 - squeeze) * Math.min(1, x);
+      paint(false);
+      clearTimeout(letGo);
+      letGo = window.setTimeout(springBack, 160); // (the wheel has no "let go": a pause is one)
+    },
+    { passive: true },
+  );
+  let pinchAtMin: number | null = null;
+  const spread = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches.length !== 2 || !host?.classList.contains("full")) return;
+      const d = spread(e.touches);
+      if (!atMin()) return void (pinchAtMin = null);
+      if (pinchAtMin === null || d > pinchAtMin) pinchAtMin = d;
+      const x = 1 - d / pinchAtMin;
+      squeeze = x / (x + 0.35);
+      paint(false);
+    },
+    { passive: true },
+  );
+  const fingersUp = (e: TouchEvent) => {
+    if (e.touches.length < 2) {
+      pinchAtMin = null;
+      springBack();
+    }
+  };
+  box.addEventListener("touchend", fingersUp);
+  box.addEventListener("touchcancel", fingersUp);
 }
 
 function setHandlers(on: boolean) {
@@ -164,6 +225,10 @@ function resize() {
   base?.resize();
   sat?.resize();
   follow();
+  // (where the list snaps: the map's own place below the title bar, so snapping to it is scrolled right
+  // up, and to the trophies' headline just past it. Its layout position: no scroll or animation in it)
+  const d = scroller();
+  if (d && host?.offsetParent === d) d.style.scrollPaddingTop = `${host.offsetTop}px`;
 }
 
 /** The satellite map to where the Hard map is, in the same frame; then its circles, and the art. */
@@ -213,29 +278,18 @@ function paint() {
   g.globalCompositeOperation = "source-over";
 }
 
-/** The rings' circles on screen, worked out on the globe (each its own path, and how big it is). */
+/** The rings' circles on screen (each its own path, and how big it is); near the date line, on both sides. */
 function circlesOnScreen(): { path: Path2D; r: number }[] {
   const map = base!;
-  const c = map.project(map.getCenter());
-  const R = globeRadiusPx(map);
-  const centre = map.getCenter();
-  const rad = Math.PI / 180;
-  const sinC = Math.sin(centre.lat * rad), cosC = Math.cos(centre.lat * rad);
-  // (how far round towards you: < 0 is round the back of the globe)
-  const toward = (lng: number, lat: number) => sinC * Math.sin(lat * rad) + cosC * Math.cos(lat * rad) * Math.cos((lng - centre.lng) * rad);
+  const box = map.getContainer();
+  const w = box.clientWidth, h = box.clientHeight;
+  const world = 512 * 2 ** map.getZoom(); // (the world's width on screen: the map wraps round)
   const out: { path: Path2D; r: number }[] = [];
   for (const ring of circles) {
-    let front = false;
     const pts: string[] = [];
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const [lng, lat] of ring) {
-      let p = map.project([lng, lat]);
-      if (toward(lng, lat) < 0) {
-        // round the back: onto the globe's edge, the same way out from its middle
-        const dx = p.x - c.x, dy = p.y - c.y;
-        const len = Math.hypot(dx, dy) || 1;
-        p = new maplibregl.Point(c.x + (dx / len) * R, c.y + (dy / len) * R);
-      } else front = true;
+      const p = map.project([lng, lat]);
       minX = Math.min(minX, p.x);
       maxX = Math.max(maxX, p.x);
       minY = Math.min(minY, p.y);
@@ -243,40 +297,47 @@ function circlesOnScreen(): { path: Path2D; r: number }[] {
       pts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
     }
     const size = Math.max(maxX - minX, maxY - minY);
-    if (!front || size < MIN_CLIP_PX * 2) continue;
-    out.push({ path: new Path2D(`M${pts.join("L")}Z`), r: size / 2 });
+    if (size < MIN_CLIP_PX * 2 || maxY < 0 || minY > h) continue;
+    const path = new Path2D(`M${pts.join("L")}Z`);
+    // (this copy of the world, and the ones either side that are on screen)
+    for (let k = -2; k <= 2; k++) {
+      const dx = k * world;
+      if (maxX + dx < 0 || minX + dx > w) continue;
+      if (!k) out.push({ path, r: size / 2 });
+      else {
+        const copy = new Path2D();
+        copy.addPath(path, new DOMMatrix().translate(dx, 0));
+        out.push({ path: copy, r: size / 2 });
+      }
+    }
   }
   return out;
 }
 
-/** The landing's artwork behind the globe: its painted globe on ours, growing slower than ours as you zoom in. */
+/** The landing's artwork behind the map (seen as it squeezes at the zoom limit): its middle in the box's. */
 function placeArt() {
-  if (!base || !host) return;
+  if (!host) return;
   const art = host.querySelector<HTMLElement>(".fog-map-art")!;
   const w = host.clientWidth, h = host.clientHeight;
   if (!w || !h) return;
   const a = w / h >= 0.905 ? ART.landscape : ART.portrait;
-  const R = globeRadiusPx(base);
-  const r0 = homeR || R;
-  const k = (r0 / ART_GLOBE_R) * Math.max(1, R / r0) ** ART_DEPTH;
-  const s = Math.max(k, w / a.w, h / a.h); // (never smaller than the box)
-  const c = base.project(base.getCenter());
+  const s = Math.max(w / 2 / a.gx, w / 2 / (a.w - a.gx), h / 2 / a.gy, h / 2 / (a.h - a.gy)) * ART_ZOOM;
   art.style.backgroundImage = `url("${a.url}")`;
   art.style.backgroundSize = `${a.w * s}px ${a.h * s}px`;
-  art.style.backgroundPosition = `${c.x - a.gx * s}px ${c.y - a.gy * s}px`;
+  art.style.backgroundPosition = `${w / 2 - a.gx * s}px ${h / 2 - a.gy * s}px`;
 }
 
-/** The whole globe, your latest ring in front. */
+/** The whole world filling the box (no zooming out past it), your latest ring in the middle. */
 function home(animate: boolean) {
   if (!base) return;
   const last = spots[spots.length - 1];
   const box = base.getContainer();
   const w = box.clientWidth || 1, h = box.clientHeight || 1;
-  // (the globe's radius ~40% of the short side)
-  const zoom = Math.max(Math.log2((Math.min(w, h) * 0.4 * 2 * Math.PI) / 512), -2);
-  const center = (last ? [last.lng, last.lat] : [114.3, 21.2]) as [number, number];
-  // (the art's scale is measured from the whole globe at this size)
-  homeR = globeRadiusPx(base, zoom);
+  // (the world, square in this projection, as wide and as tall as the box at least)
+  const zoom = Math.max(Math.log2(Math.max(w, h) / 512), -2);
+  const center = (last ? [last.lng, Math.max(-50, Math.min(60, last.lat))] : [114.3, 21.2]) as [number, number];
+  base.setMinZoom(zoom);
+  sat?.setMinZoom(zoom);
   if (animate) base.easeTo({ center, zoom, duration: 600 });
   else base.jumpTo({ center, zoom });
   follow();
@@ -295,8 +356,9 @@ function setFull(on: boolean) {
   });
 }
 
-// ---- scrolling the trophies: the map scrolls away (fading as it goes), and, let go part way, the list
-// glides on past it (you were scrolling down) or back to it (up): nothing changes size under your finger ----
+// ---- scrolling the trophies: the map scrolls away, fading and sinking a little as it goes; let go
+// part way, the list settles at it or just past it (scroll snapping, style.css: the browser's own,
+// so it moves with the scroll's momentum; a glide started after the scroll stopped wasn't smooth) ----
 function scroller(): HTMLElement | null {
   return host?.closest<HTMLElement>("dialog") ?? null;
 }
@@ -322,45 +384,14 @@ function fadeOut(d: HTMLElement) {
   host!.style.maskImage = host!.style.webkitMaskImage = fade;
 }
 
-let settleTimer = 0;
-let lastDy = 0;
-let touching = false;
-let gliding = false;
-function settle() {
-  const d = scroller();
-  if (!d || !host || touching || host.classList.contains("full")) return;
-  const end = pastMap(d);
-  const top = d.scrollTop;
-  if (top <= 0 || top >= end - 1) return;
-  gliding = true;
-  d.scrollTo({ top: lastDy >= 0 ? end : 0, behavior: "smooth" });
-  setTimeout(() => (gliding = false), 600);
-}
-
 document.addEventListener(
   "scroll",
   (e) => {
     const d = scroller();
     if (!d || e.target !== d || host!.classList.contains("full")) return;
-    const top = d.scrollTop;
-    if (top !== lastTop) lastDy = top - lastTop;
-    lastTop = top;
     fadeOut(d);
-    if (gliding) return;
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(settle, 140);
   },
   { capture: true, passive: true },
-);
-document.addEventListener("touchstart", () => (touching = true), { passive: true });
-document.addEventListener(
-  "touchend",
-  () => {
-    touching = false;
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(settle, 140);
-  },
-  { passive: true },
 );
 
 /** Close the big map (the dialog closing, or Escape while it's open). */
