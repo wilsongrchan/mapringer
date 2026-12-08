@@ -40,8 +40,9 @@ import { cleanCode, friendsApi, friendsPossible } from "./friends";
 import { renderFriends, type FriendsCtx } from "./friends-view";
 import { renderBoard, type BoardCtx } from "./board-view";
 import { celebrateTrophy, hasUnseenTrophies, newTrophyLine, renderWorld, trophiesNewOn, unseenTrophyCount, type NewTrophy } from "./world-view";
-import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
+import { markTrophiesWatched, markTrophyPopupShown, trophiesWatched, trophyPopupShown } from "./trophy-popup";
 import { startGlass } from "./glass";
+import { globeRadiusPx, runLanding, placeArt } from "./landing-screen";
 import { closeFogMap } from "./fog-map";
 import { loadAllDayMaps, loadAllDays, loadDayMap, loadResult, saveDayMap, saveResult, type Result } from "./storage";
 
@@ -791,6 +792,10 @@ $("quest").addEventListener("keydown", (e) => {
   }
 });
 
+/** The quest box shows its rule until the player has played this many quest rings (two days' rings 2 and 3). */
+const QUEST_RULE_UNTIL = 4;
+const questRingsPlayed = () => loadAllDays().reduce((n, d) => n + d.rings.filter((r, i) => i > 0 && r).length, 0);
+
 function renderQuest() {
   refreshHints();
   syncQuestGo();
@@ -800,10 +805,15 @@ function renderQuest() {
   if (quest)
     $("quest-text").replaceChildren(
       Object.assign(document.createElement("span"), { className: "quest-do", textContent: questText(quest) }),
-      Object.assign(document.createElement("span"), {
-        className: "quest-rule",
-        textContent: t("questRule", { pass: PASS_SCORE, half: fmtPoints(STAGES[stage].max * PASS_SHARE) }),
-      }),
+      // what a missed quest scores: only while the player's new (How to play keeps it)
+      ...(questRingsPlayed() < QUEST_RULE_UNTIL
+        ? [
+            Object.assign(document.createElement("span"), {
+              className: "quest-rule",
+              textContent: t("questRule", { pass: PASS_SCORE, half: fmtPoints(STAGES[stage].max * PASS_SHARE) }),
+            }),
+          ]
+        : []),
     );
 }
 
@@ -1913,8 +1923,10 @@ function setAnswerLine(state: "searching" | "found" | "error" | "hide", text = "
 
 /** Fill `el` with "📍 Town, Country" for a point (coordinates until the name arrives). */
 function showPlace(el: HTMLElement, at: LngLat, myAttempt: number, prefix = "📍 ") {
-  el.textContent = `${prefix}${coords(at)}`;
-  el.title = coords(at);
+  // under the target ("4 km away · …"): just how far, until the name comes (coordinates mean little there)
+  const bare = /·\s*$/.test(prefix) ? prefix.replace(/\s*·\s*$/, "") : null;
+  el.textContent = bare ?? `${prefix}${coords(at)}`;
+  el.title = bare ?? coords(at);
   placeName(at)
     .then((name) => {
       if (myAttempt === attempt && el.isConnected) {
@@ -1922,7 +1934,7 @@ function showPlace(el: HTMLElement, at: LngLat, myAttempt: number, prefix = "�
         el.title = `${prefix}${name}`; // the line may be cut short on phones
       }
     })
-    .catch(() => {}); // keep showing coordinates
+    .catch(() => {}); // keep showing coordinates (or just how far)
 }
 
 function showAnswer(r: Result, res: AnswerResult, animate: boolean) {
@@ -2392,10 +2404,20 @@ statsDialog.addEventListener("close", () => closeFogMap());
   trophiesNewOn(worldCtx.rings(), day)
     .then(async (list) => {
       if (newTrophiesFor !== day) return;
+      // (their reveal already watched: the day's card no longer offers them)
+      if (trophiesWatched(day)) list = [];
       newTrophies = list;
       line.hidden = !list.length;
-      if (list.length) line.textContent = newTrophyLine(list);
-      else {
+      if (list.length) {
+        line.textContent = newTrophyLine(list);
+        // the first time the day's card shows them: the popup, a moment after the card (once per day)
+        if (!trophyPopupShown(day))
+          setTimeout(() => {
+            if (newTrophiesFor !== day || document.querySelector("dialog[open]") || trophyPopupShown(day)) return;
+            markTrophyPopupShown(day);
+            waitNewTrophies();
+          }, 1200);
+      } else {
         // nothing new today, but trophies from earlier days not seen yet (a returning player): point to them
         const n = await unseenTrophyCount(worldCtx.rings());
         if (newTrophiesFor !== day) return;
@@ -2406,12 +2428,33 @@ statsDialog.addEventListener("close", () => closeFogMap());
     })
     .catch((e) => console.warn("new trophies", e));
 }
-$("trophy-line").addEventListener("click", () => {
+/** The day's new trophies: the first one's reveal, on its page (the trophy line, or the popup's "See it"). */
+function seeNewTrophies() {
   $("trophy-line").classList.remove("beckon");
   if (!newTrophies.length) return void openStats("world"); // (earlier unseen trophies: their cards reveal on opening)
-  celebrateTrophy(newTrophies);
+  celebrateTrophy(newTrophies, false, watchedNewTrophies);
   openStats("world");
-});
+}
+/** The day's new trophies' reveal has started: the day's card stops offering them. */
+function watchedNewTrophies() {
+  if (newTrophiesFor !== null) markTrophiesWatched(newTrophiesFor);
+  newTrophies = [];
+  $("trophy-line").hidden = true;
+}
+$("trophy-line").addEventListener("click", seeNewTrophies);
+/** The day's new trophies coming up by themselves: the first one's page, waiting for Later or Reveal. */
+function waitNewTrophies() {
+  $("trophy-line").classList.remove("beckon");
+  celebrateTrophy(newTrophies, true, watchedNewTrophies);
+  openStats("world");
+}
+// (dev: the preview's "Popup" button shows the day's new-trophy popup again, whenever)
+if (import.meta.env.DEV)
+  (window as unknown as { __trophyPopup?: () => boolean }).__trophyPopup = () => {
+    if (!newTrophies.length || newTrophiesFor === null || document.querySelector("dialog[open]")) return false;
+    waitNewTrophies();
+    return true;
+  };
 
 const friendsCtx: FriendsCtx = {
   today: todaysNumber(),

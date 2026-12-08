@@ -122,6 +122,7 @@
      trophies line on the day's card, then pause, drag, or step through it -->
 <div class="bar views">
   <div class="group"><span>Trophy reveal</span>
+    <button id="rv-popup" title="the day's new-trophy popup (again), or the Trophy popup view">✨ Popup</button>
     <button id="rv-play">▶ Play</button>
     <button id="rv-pause">❚❚ Pause</button>
     <button id="rv-restart">↺ From the start</button>
@@ -392,6 +393,11 @@ window.previewRender = render;
       starting = false;
     }
   }
+  // the new-trophy popup: again in the screens that have new trophies, else the Trophy popup view
+  document.getElementById("rv-popup").addEventListener("click", () => {
+    const shown = frames.map((f) => f.iframe.contentWindow?.__trophyPopup?.()).some(Boolean);
+    if (!shown) [...document.querySelectorAll("#views button")].find((b) => b.textContent.trim() === "Trophy popup")?.click();
+  });
   document.getElementById("rv-play").addEventListener("click", () => (reveals().length ? all((r) => r.play()) : start()));
   document.getElementById("rv-pause").addEventListener("click", () => all((r) => r.pause()));
   document.getElementById("rv-restart").addEventListener("click", () => (reveals().length ? all((r) => r.restart()) : start()));

@@ -113,6 +113,13 @@ function recentChart(s: Stats) {
   return box;
 }
 
+/** Before the chart: its heading, and when it will show. */
+function chartSoon() {
+  const box = el("section", "stat-section");
+  box.append(el("h3", "", t("statsLast30")), el("p", "stat-caption", t("statsChartSoon")));
+  return box;
+}
+
 const GRADE_LABEL: Record<GradeBucket, Parameters<typeof t>[0]> = {
   bullseye: "gradeBullseye",
   good: "gradeGood",
@@ -162,5 +169,7 @@ export function renderStats(body: HTMLElement, s: Stats, friend = false): void {
     body.replaceChildren(tiles(s), el("p", "stat-empty", t("statsEmpty")));
     return;
   }
-  body.replaceChildren(tiles(s), recentChart(s), gradeBars(s, friend), mapRows(s));
+  // the chart waits for a few days (one bar on an empty chart says little)
+  const recent = s.played >= 3 ? recentChart(s) : chartSoon();
+  body.replaceChildren(tiles(s), recent, gradeBars(s, friend), mapRows(s));
 }

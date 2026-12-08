@@ -454,6 +454,12 @@ export interface ShowOpts {
    * turn into this one, then settle. `onFlash` is called at the flash (the page adds its sparkle and words).
    */
   celebrateFrom?: RingMetal | "shadow";
+  /**
+   * With celebrateFrom: hold before the reveal until this resolves (the day's new trophies, waiting for
+   * "Reveal"): the ring you had turning, light leaking out of it in uneven pulses, now and then a surge and a
+   * tremble, as if it can't wait to burst; then the reveal plays on from there, in the same scene.
+   */
+  teaseUntil?: Promise<void>;
   onFlash?: () => void;
   /** The transformation's over (the page brings its words and buttons back). */
   onDone?: () => void;
@@ -464,7 +470,9 @@ export interface ShowOpts {
 export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMetal, opts: ShowOpts = {}): Promise<void> {
   const mine = ++latest;
   // (with reduced motion: no spin-up, just the new ring)
-  const from = matchMedia("(prefers-reduced-motion: reduce)").matches ? undefined : opts.celebrateFrom;
+  // (a tease keeps the ring you had either way: the new one is the surprise)
+  const from = matchMedia("(prefers-reduced-motion: reduce)").matches && !opts.teaseUntil ? undefined : opts.celebrateFrom;
+  let tease = !!opts.teaseUntil && !!from;
   const [ring, coinModel, drape, fromRing] = await Promise.all([
     loadModel(`${BASE}3d/ring-${tier}.glb`),
     loadModel(`${BASE}3d/coin-${coin}.glb`),
@@ -731,7 +739,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   const POLISH = SPIN_UP + 2.3, POLISH_END = POLISH + 2.1, TINK = POLISH_END - 0.1, GLINT = 1.3, DONE = TINK + 0.35;
   const GLEAM_FROM = Math.PI * 0.75, GLEAM_TURN = -Math.PI * 2; // (from the upper left, once round, clockwise)
   const END = TINK + GLINT + 0.2; // (the glint's whole life, and a moment more for the preview's scrubber)
-  let party = from ? 0 : -1; // seconds into it (-1: none)
+  let party = from && !tease ? 0 : -1; // seconds into it (-1: none)
   let doneSent = false;
   /** Held by the preview's scrubber (dev: window.__reveal), else it plays in real time. */
   const ctl = { held: false, t: 0 };
@@ -777,7 +785,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     const f = t / STEP, i = Math.min(angles.length - 2, Math.floor(f));
     return angles[i] + (angles[i + 1] - angles[i]) * (f - i);
   };
-  const spin0 = spin.rotation.y;
+  let spin0 = spin.rotation.y; // (a tease: wherever it had turned to when the reveal began)
   let shown: "from" | "to" | null = null;
   let flashSent = false;
   /** Everything about the celebration at time t (seconds since it began). */
@@ -902,6 +910,22 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
         }
       }
     });
+  /**
+   * The tease: the reveal's light held low and restless (two slow waves and a quicker one), with a surge every
+   * couple of seconds, the ring trembling as it surges. With reduced motion: a steady soft glow.
+   */
+  const teaseAt = (t: number) => {
+    if (!light) return;
+    const surge = calm ? 0 : Math.pow(Math.max(0, Math.sin(t * 2.4)), 14) * (0.6 + 0.4 * Math.sin(t * 0.7));
+    const a = calm ? 0.08 : 0.06 + 0.025 * Math.sin(t * 1.7) + 0.015 * Math.sin(t * 4.3 + 1) + 0.01 * Math.sin(t * 9.1 + 2) + 0.14 * surge;
+    light.setLight(a, 0.3 + 0.6 * a);
+    trophy.position.x = calm ? 0 : 0.012 * surge * Math.sin(t * 55);
+    trophy.updateWorldMatrix(true, false);
+    light.place(new THREE.Vector3().setFromMatrixPosition(trophy.matrixWorld), camera.position, ringR / rr);
+    glowFromWithin(a * 0.8);
+    light.group.rotation.z = t * 0.5;
+    flare.intensity = 28 * a;
+  };
   let vel = CRUISE, tilt = 0, drag: { x: number; y: number; t: number } | null = null;
   // the coin, spun by itself: it coasts, slows, and comes to rest showing its front or its back
   let coinDrag: { x: number; t: number } | null = null, coinVel = 0;
@@ -910,7 +934,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   let pinch = 0; // the distance between two fingers, while pinching
   const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   canvas.addEventListener("pointerdown", (e) => {
-    if (still || (party >= 0 && party < DONE)) return; // (not during the celebration)
+    if (still || tease || (party >= 0 && party < DONE)) return; // (not during the celebration, nor the tease)
     if (party >= 0 && party < END && !ctl.held) {
       // (grabbed during the glint: the celebration hands over, the glint gone)
       party = END;
@@ -961,6 +985,25 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
 
+  // the tease over ("Reveal"): the reveal plays on from where the ring had turned to; with reduced motion,
+  // straight to the new ring
+  opts.teaseUntil?.then(() => {
+    if (!tease) return;
+    tease = false;
+    trophy.position.x = 0;
+    if (calm) {
+      light?.setLight(0);
+      glowFromWithin(0);
+      flare.intensity = 0;
+      showAs("to");
+      scene.environment = env;
+      if (oldCloth) oldCloth.visible = false;
+      opts.onDone?.();
+      return;
+    }
+    spin0 = spin.rotation.y;
+    party = 0;
+  });
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     if (!canvas.isConnected) return dispose();
@@ -1005,6 +1048,7 @@ export async function showTrophy3d(host: HTMLElement, coin: string, tier: RingMe
     }
     trophy.rotation.x = tilt;
     trophy.position.y = calm || still ? 0 : Math.sin(clock.elapsedTime * 0.9) * 0.025; // hovering
+    if (tease) teaseAt(clock.elapsedTime);
     renderer.render(scene, camera);
   });
   function dispose() {

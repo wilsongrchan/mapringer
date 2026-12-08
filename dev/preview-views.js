@@ -281,6 +281,30 @@ const VIEWS = [
       line.click();
     },
   },
+  // the day's new-trophy popup (trophy-popup.ts), which comes up by itself a moment after the finished day's
+  // card: a brand-new player's first trophy (the shadow coin, light leaking out), and a tier up (the bronze
+  // MapRinger ring, its 30th ring yesterday). "Reveal" goes on into the reveal (the Trophy reveal bar works there).
+  // (and two at once: a first day of three bullseyes, MapRinger and Perfect day together)
+  ...[["Trophy popup", 0], ["Trophy popup · tier up", 9], ["Trophy popup · two at once", 0, ["bullseye", "bullseye", "bullseye"]]].map(([name, before, kinds = ["close", "done", "pass"]]) => ({
+    name,
+    path: `/?day=${YESTERDAY}&unlimited=0`,
+    before: () => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("mapringer:ring:") || k.startsWith("mapringer:map:")) localStorage.removeItem(k);
+      for (const k of ["mapringer:trophy-popup", "mapringer:trophies-seen"]) localStorage.removeItem(k);
+      localStorage.setItem("mapringer:seen-help", "1");
+      for (let i = 1; i <= before; i++) saveDay(YESTERDAY - i, ["close", "done", "pass"]);
+      saveDay(YESTERDAY, kinds);
+    },
+    // (it shows once per browser, so with several screens only the first gets it by itself: the rest are
+    // shown it here, as the ✨ Popup button does)
+    after: async (iframe) => {
+      const w = await settle(iframe, "stats-dialog");
+      const line = w.document.querySelector("#trophy-line");
+      for (let i = 0; i < 150 && line.hidden; i++) await sleep(100);
+      await sleep(1800);
+      if (!w.document.querySelector(".trophy-wait")) w.__trophyPopup?.();
+    },
+  })),
   {
     name: "Map picker",
     path: "/?unlimited=0",

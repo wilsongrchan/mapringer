@@ -110,8 +110,20 @@ export function newTrophyLine(list: NewTrophy[]): string {
 }
 let celebrate: NewTrophy | null = null;
 let celebrateQueue: NewTrophy[] = []; // the day's other new trophies, celebrated one after another
-/** Open My World on the first of these trophies, celebrating it (call before showing the My World tab). */
-export function celebrateTrophy(list: NewTrophy[]) {
+let celebrateWait = false; // the reveal waits for "Reveal" (the day's new trophies, coming up by themselves)
+// the day's new trophies, opened from the day's screen (not from the trophies): their pages close the window
+// (✕, top right) rather than going back to the trophies; and who to tell once the reveal's started
+let celebrateSolo = false;
+let onWatched: (() => void) | null = null;
+/**
+ * Open My World on the first of these trophies, celebrating it (call before showing the My World tab).
+ * `wait`: its page opens on the ring you had, light leaking out of it, "You've earned a new trophy!" with
+ * Later and Reveal; Reveal plays the reveal right there (main.ts, a moment after the day's card).
+ */
+export function celebrateTrophy(list: NewTrophy[], wait = false, watched?: () => void) {
+  celebrateWait = wait && list.length > 0;
+  celebrateSolo = list.length > 0;
+  onWatched = watched ?? null;
   [celebrate, ...celebrateQueue] = list;
   pageFor = celebrate ? { id: celebrate.id } : null;
   regionsOpen = false;
@@ -254,7 +266,7 @@ function trackCard(s: TrackState, open: () => void): HTMLElement {
   card.append(s.tier >= 0 ? ringImg(trophyImage(s.def.icon, TIERS[s.tier]), "earned", `${nameOf(s.def.id)} · ${tierName(s.tier)}`) : coinShadow(s.def.icon, nameOf(s.def.id), "silver"));
   card.append(el("strong", "trophy-name", nameOf(s.def.id)));
   if (next) {
-    card.append(el("span", "trophy-sub", s.value > 0 || s.tier >= 0 ? t("trophyProgress", { tier: tierName(next.tier), have: valueText(s, s.value), need: valueText(s, next.need) }) : t("trophyNotStarted")));
+    card.append(el("span", "trophy-sub", s.value > 0 || s.tier >= 0 ? t("trophyProgress", { tier: tierName(next.tier), have: valueText(s, s.value), need: valueText(s, next.need) + (s.def.id === "explorer" ? " km²" : "") }) : t("trophyNotStarted")));
     const prev = next.tier > 0 ? s.def.thresholds[next.tier - 1] : 0;
     const bar = el("span", "trophy-bar");
     const fill = el("span", `trophy-fill tier-${TIERS[next.tier]}`);
@@ -298,6 +310,7 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
   const page = el("div", "trophy-page");
   const close = () => {
     pageFor = null;
+    celebrateSolo = false;
     if (document.fullscreenElement === page) document.exitFullscreen().catch(() => {});
     page.remove();
     root.classList.remove("paging");
@@ -309,6 +322,15 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
   back.setAttribute("aria-label", t("trophiesTitle"));
   back.title = t("trophiesTitle");
   back.addEventListener("click", close);
+  // (from the day's screen: ✕ at the top right closes the window, nothing to go back to)
+  if (celebrateSolo) {
+    back.textContent = "✕";
+    back.classList.add("trophy-close");
+    back.setAttribute("aria-label", t("closeLabel"));
+    back.title = t("closeLabel");
+    back.removeEventListener("click", close);
+    back.addEventListener("click", () => dialog?.close());
+  }
 
   const track = tr.tracks.find((s) => s.def.id === id);
   const one = tr.oneOffs.find((o) => o.def.id === id);
@@ -318,11 +340,48 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
   // just earned (from the day's card): the ring you had spins up, flashes and turns into the new one
   const party = celebrate?.id === id ? celebrate : null;
   celebrate = null;
+  const waiting = !!party && celebrateWait;
+  celebrateWait = false;
 
   // while it plays, only the scene: the words and buttons hidden until the transformation's done
-  if (party && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  // (and while it waits for Reveal: only the scene and the waiting words)
+  if (party && (waiting || !matchMedia("(prefers-reduced-motion: reduce)").matches)) {
     page.classList.add("partying");
     dialog?.classList.add("trophy-partying");
+  }
+  // waiting: "You've earned a new trophy!", which (the category; the tier's the surprise), Later and Reveal,
+  // on the room's white under the ring, coming in a moment after it
+  let reveal: Promise<void> | undefined;
+  // (playing straight away: watched now)
+  if (party && !waiting) {
+    onWatched?.();
+    onWatched = null;
+  }
+  if (waiting) {
+    let go = () => {};
+    reveal = new Promise<void>((r) => (go = r));
+    const all = [party!, ...celebrateQueue];
+    const wait = el("div", "trophy-wait");
+    const later = el("button", "trophy-wait-later", t("trophyPopupLater"));
+    later.type = "button";
+    later.addEventListener("click", () => dialog?.close());
+    const see = el("button", "primary", t("trophyPopupSee"));
+    see.type = "button";
+    see.addEventListener("click", () => {
+      wait.remove();
+      go();
+      onWatched?.();
+      onWatched = null;
+    });
+    const buttons = el("div", "trophy-wait-buttons");
+    buttons.append(later, see);
+    wait.append(
+      el("h2", "", all.length > 1 ? t("trophyPopupMany", { n: all.length }) : t("trophyPopupOne")),
+      el("p", "trophy-wait-name", all.map((n) => nameOf(n.id)).join(t("listJoin"))),
+      buttons,
+    );
+    page.append(wait);
+    requestAnimationFrame(() => see.focus({ focusVisible: false } as FocusOptions));
   }
   const tierShown: RingMetal = party ? party.to : track ? TIERS[Math.max(0, track.tier)] : ONE_OFF_TIER;
   const stage = el("div", "trophy-stage");
@@ -438,6 +497,7 @@ function openPage(root: HTMLElement, tr: Trophies, id: string) {
       await showTrophy3d(stage, coin, current, {
         shadow: !earnedAny,
         celebrateFrom: p?.from,
+        teaseUntil: p ? reveal : undefined,
         onRestart: p
           ? () => {
               page.classList.add("partying");

@@ -693,6 +693,16 @@ dialog ol {
   opacity: 0.5;
 }
 
+/* "fewer" and "more" under the bar's two ends */
+.gauge-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: calc(11px * var(--ts));
+  line-height: 1;
+  color: var(--muted);
+}
+
 .gauge-marker {
   position: absolute;
   top: 50%;
@@ -820,11 +830,13 @@ dialog ol {
   min-height: 1.4em;
 }
 
-/* both place lines stay on one line (full name in the tooltip) */
+/* both place lines: up to two lines, so the country isn't cut off (full name in the tooltip) */
 .result-grid .place {
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .answer-place.searching {
@@ -4699,18 +4711,6 @@ dialog.stats .trophies h3 {
   font-weight: 600;
 }
 
-/* new trophies not seen yet: lit up like the tutorial's words, to be tapped (text kept in line) */
-.trophy-line.beckon {
-  width: fit-content;
-  max-width: calc(100% + 16px);
-  margin-left: -8px;
-  margin-top: 6px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(228, 87, 46, 0.22);
-  box-shadow: 0 0 0 3px rgba(228, 87, 46, 0.22);
-  animation: tut-glow 1.6s ease-in-out infinite;
-}
 
 /* and the stats dialog's Trophies tab, until it's opened (a returning player's trophies, or the day's new ones) */
 /* (the header's trophy button glows the same, until the trophies are opened) */
@@ -4914,6 +4914,13 @@ dialog.stats.trophy-open .dialog-x {
   font-weight: 600;
   cursor: pointer;
   text-shadow: 0 0 8px rgba(255, 255, 255, 0.7);
+}
+
+/* (from the day's screen: ✕ at the top right instead, closing the window) */
+.trophy-back.trophy-close {
+  left: auto;
+  right: 8px;
+  font-size: calc(20px * var(--ts));
 }
 
 .trophy-back {
@@ -5419,10 +5426,73 @@ dialog.stats.fog-full .fog-map.full {
   font-size: calc(22px * var(--ts));
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.55), 0 0 8px rgba(0, 0, 0, 0.35);
 }
+
 /* glass that a dialog covers steps aside until it closes (glass.ts) */
 .glass-covered {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
   transition: opacity 0.18s, visibility 0s 0.18s !important;
+}
+
+/* ---- the day's new trophies, waiting on their page (world-view.ts): the ring you had leaking light, and
+   over the room's white under it "You've earned a new trophy!", which one, Later and Reveal ---- */
+.trophy-wait {
+  position: absolute;
+  z-index: 5;
+  left: 20px;
+  right: 20px;
+  bottom: 22px;
+  text-align: center;
+  color: #1d1b18;
+  opacity: 0;
+  animation: trophy-wait-in 0.7s ease 1.6s forwards;
+}
+
+@keyframes trophy-wait-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trophy-wait {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.trophy-wait h2 {
+  margin: 0 0 2px;
+  font-size: calc(21px * var(--ts));
+  line-height: 1.25;
+}
+
+/* which trophy (its category; the tier stays the surprise) */
+.trophy-wait-name {
+  margin: 0 0 16px;
+  font-size: calc(15px * var(--ts));
+  font-weight: 600;
+  color: #9a5a1c;
+}
+
+.trophy-wait-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+/* Later: just the word, underlined (Reveal's the button) */
+.trophy-wait-later {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #1d1b18;
+  font: inherit;
+  font-size: calc(16px * var(--ts));
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
